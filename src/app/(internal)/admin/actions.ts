@@ -6,6 +6,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit'
 import type { UserRole, AppMetadata } from '@/types/database'
 
+const VALID_ROLES: UserRole[] = ['admin_master', 'gestor', 'sdr', 'designer', 'editor']
+
 // Validates that the calling user is an authenticated admin_master.
 // Throws if not — Server Actions that call this are admin-only.
 async function getActorContext() {
@@ -34,6 +36,7 @@ export async function inviteUser(formData: FormData) {
   const fullName = (formData.get('full_name') as string) || null
 
   if (!email || !role) throw new Error('Email e papel são obrigatórios')
+  if (!VALID_ROLES.includes(role)) throw new Error('Papel inválido')
 
   const { actorId, organizationId } = await getActorContext()
   const admin = createAdminClient()
@@ -100,13 +103,12 @@ export async function updateUserRole(userId: string, newRole: UserRole) {
     throw new Error('Usuário não encontrado nesta organização')
   }
 
-  // Update app_metadata with new role
+  // Spread existing app_metadata before updating — prevents silently dropping future keys
+  // (e.g. client_id added in Module 2 for external users)
+  const { data: authUser } = await admin.auth.admin.getUserById(userId)
+  const existingMeta = authUser.user?.app_metadata ?? {}
   const { error: metaError } = await admin.auth.admin.updateUserById(userId, {
-    app_metadata: {
-      user_type: 'internal',
-      organization_id: organizationId,
-      role: newRole,
-    },
+    app_metadata: { ...existingMeta, role: newRole },
   })
   if (metaError) throw new Error(metaError.message)
 

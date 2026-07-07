@@ -15,7 +15,7 @@ const INTERNAL_PREFIXES = [
 const EXTERNAL_PREFIXES = ['/pipeline', '/leads']
 
 function matchesPrefix(pathname: string, prefixes: string[]) {
-  return prefixes.some(p => pathname.startsWith(p))
+  return prefixes.some(p => pathname === p || pathname.startsWith(p + '/'))
 }
 
 export async function middleware(request: NextRequest) {
