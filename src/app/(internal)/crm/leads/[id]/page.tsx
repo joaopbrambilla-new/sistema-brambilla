@@ -4,15 +4,18 @@ import Link from 'next/link'
 import { LeadActivitiesPanel } from '@/components/crm/LeadActivitiesPanel'
 import { LeadRemindersPanel } from '@/components/crm/LeadRemindersPanel'
 import { LeadConversionPanel } from '@/components/crm/LeadConversionPanel'
+import type { AppMetadata } from '@/types/database'
 
 export default async function LeadDetailPage({ params }: { params: { id: string } }) {
   const supabase = await createClient()
 
   const [
+    { data: { user } },
     { data: lead },
     { data: activities },
     { data: reminders },
   ] = await Promise.all([
+    supabase.auth.getUser(),
     supabase
       .from('leads')
       .select('*, pipeline:pipelines(id, name), stage:pipeline_stages(id, name, color)')
@@ -32,6 +35,9 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
   ])
 
   if (!lead) notFound()
+
+  const role = (user?.app_metadata as AppMetadata)?.role
+  const canApprove = role === 'admin_master' || role === 'gestor'
 
   const sourceLabel: Record<string, string> = {
     meta_lead_ads: 'Meta Lead Ads',
@@ -80,6 +86,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
             leadId={params.id}
             conversionStatus={lead.conversion_status}
             convertedToClientId={lead.converted_to_client_id}
+            canApprove={canApprove}
           />
         </div>
 

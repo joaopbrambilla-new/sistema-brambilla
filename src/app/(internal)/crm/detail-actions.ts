@@ -47,6 +47,15 @@ export async function createActivity(leadId: string, formData: FormData) {
   })
   if (error) throw new Error(error.message)
 
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: actorId,
+    action: 'insert',
+    table_name: 'lead_activities',
+    record_id: leadId,
+    diff: { activity_type: activityType, body },
+  })
+
   revalidatePath(`/crm/leads/${leadId}`)
 }
 
@@ -76,11 +85,20 @@ export async function createReminder(leadId: string, formData: FormData) {
   })
   if (error) throw new Error(error.message)
 
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: actorId,
+    action: 'insert',
+    table_name: 'lead_reminders',
+    record_id: leadId,
+    diff: { scheduled_at: scheduledAt, message },
+  })
+
   revalidatePath(`/crm/leads/${leadId}`)
 }
 
 export async function deleteReminder(reminderId: string, leadId: string) {
-  const { organizationId, supabase } = await getInternalContext()
+  const { actorId, organizationId, supabase } = await getInternalContext()
 
   const { data: deleted, error } = await supabase
     .from('lead_reminders')
@@ -91,6 +109,15 @@ export async function deleteReminder(reminderId: string, leadId: string) {
     .select('id')
     .single()
   if (error || !deleted) throw new Error('Lembrete não encontrado')
+
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: actorId,
+    action: 'delete',
+    table_name: 'lead_reminders',
+    record_id: reminderId,
+    diff: null,
+  })
 
   revalidatePath(`/crm/leads/${leadId}`)
 }
@@ -120,12 +147,22 @@ export async function sendWhatsApp(leadId: string, phone: string, message: strin
   })
   if (!res.ok) throw new Error(`Falha ao enviar WhatsApp: ${res.statusText}`)
 
-  await supabase.from('lead_activities').insert({
+  const { error: actError } = await supabase.from('lead_activities').insert({
     organization_id: organizationId,
     lead_id: leadId,
     activity_type: 'whatsapp',
     body: message,
     created_by: actorId,
+  })
+  if (actError) throw new Error(actError.message)
+
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: actorId,
+    action: 'insert',
+    table_name: 'lead_activities',
+    record_id: leadId,
+    diff: { activity_type: 'whatsapp', phone, message },
   })
 
   revalidatePath(`/crm/leads/${leadId}`)
@@ -200,12 +237,14 @@ export async function approveConversion(leadId: string, formData: FormData) {
       converted_to_client_id: newClient.id,
     })
     .eq('id', leadId)
+    .eq('organization_id', organizationId)
 
   // Update client: link back to lead
   await supabase
     .from('clients')
     .update({ converted_from_lead_id: leadId })
     .eq('id', newClient.id)
+    .eq('organization_id', organizationId)
 
   await writeAuditLog({
     organization_id: organizationId,
