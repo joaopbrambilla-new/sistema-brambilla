@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     name,
     email: email ?? null,
     phone: phone ?? null,
-    source: source === 'make' ? null : source,
+    source: ['meta', 'google', 'make'].includes(source) ? null : source,
     campaign_id: campaign_id ?? null,
     ad_platform: ad_platform ?? null,
   }).select('id').single()
