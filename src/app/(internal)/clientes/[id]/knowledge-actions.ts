@@ -71,7 +71,7 @@ export async function updateKnowledgeBlock(
 ) {
   const { supabase, actorId, organizationId } = await getInternalContext()
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('knowledge_blocks')
     .update({
       title: (formData.get('title') as string) || null,
@@ -79,7 +79,10 @@ export async function updateKnowledgeBlock(
     })
     .eq('id', blockId)
     .eq('organization_id', organizationId)
-  if (error) throw new Error(error.message)
+    .eq('client_id', clientId)
+    .select('id')
+    .single()
+  if (error || !updated) throw new Error('Bloco não encontrado')
 
   await writeAuditLog({
     organization_id: organizationId,
@@ -96,12 +99,15 @@ export async function updateKnowledgeBlock(
 export async function deleteKnowledgeBlock(blockId: string, clientId: string) {
   const { supabase, actorId, organizationId } = await getInternalContext()
 
-  const { error } = await supabase
+  const { data: deleted, error } = await supabase
     .from('knowledge_blocks')
     .delete()
     .eq('id', blockId)
     .eq('organization_id', organizationId)
-  if (error) throw new Error(error.message)
+    .eq('client_id', clientId)
+    .select('id')
+    .single()
+  if (error || !deleted) throw new Error('Bloco não encontrado')
 
   await writeAuditLog({
     organization_id: organizationId,

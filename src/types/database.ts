@@ -29,7 +29,7 @@ export interface AuditLog {
   id: string
   organization_id: string
   actor_id: string | null
-  action: 'insert' | 'update' | 'delete'
+  action: 'insert' | 'update' | 'delete' | 'read'
   table_name: string
   record_id: string
   diff: Record<string, unknown> | null

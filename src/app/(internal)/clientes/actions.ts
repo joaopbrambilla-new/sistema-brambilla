@@ -7,6 +7,21 @@ import type { AppMetadata, UserRole } from '@/types/database'
 
 const ROLE_CAN_SOFT_DELETE: UserRole[] = ['admin_master', 'gestor']
 
+async function validateAssigneeIds(
+  supabase: Awaited<ReturnType<typeof createSupabaseClient>>,
+  ids: (string | null)[],
+) {
+  const validIds = ids.filter((id): id is string => Boolean(id))
+  if (validIds.length === 0) return
+  const { data } = await supabase
+    .from('profiles')
+    .select('id')
+    .in('id', validIds)
+  if ((data?.length ?? 0) !== validIds.length) {
+    throw new Error('Perfil de equipe inválido')
+  }
+}
+
 async function getActorContext() {
   const supabase = await createSupabaseClient()
   const {
@@ -34,6 +49,11 @@ export async function createClient(formData: FormData) {
   const rawBudget = formData.get('media_budget') as string
   const rawPlatforms = formData.getAll('platforms') as string[]
 
+  const gestorId = (formData.get('gestor_id') as string) || null
+  const socialMediaId = (formData.get('social_media_id') as string) || null
+  const supervisorId = (formData.get('supervisor_id') as string) || null
+  await validateAssigneeIds(supabase, [gestorId, socialMediaId, supervisorId])
+
   const { data: client, error } = await supabase
     .from('clients')
     .insert({
@@ -43,9 +63,9 @@ export async function createClient(formData: FormData) {
       media_budget: rawBudget ? Number(rawBudget) : null,
       platforms: rawPlatforms.length > 0 ? rawPlatforms : null,
       has_external_crm: formData.get('has_external_crm') === 'true',
-      gestor_id: (formData.get('gestor_id') as string) || null,
-      social_media_id: (formData.get('social_media_id') as string) || null,
-      supervisor_id: (formData.get('supervisor_id') as string) || null,
+      gestor_id: gestorId,
+      social_media_id: socialMediaId,
+      supervisor_id: supervisorId,
     })
     .select('id')
     .single()
@@ -73,6 +93,11 @@ export async function updateClient(clientId: string, formData: FormData) {
   const rawBudget = formData.get('media_budget') as string
   const rawPlatforms = formData.getAll('platforms') as string[]
 
+  const gestorId = (formData.get('gestor_id') as string) || null
+  const socialMediaId = (formData.get('social_media_id') as string) || null
+  const supervisorId = (formData.get('supervisor_id') as string) || null
+  await validateAssigneeIds(supabase, [gestorId, socialMediaId, supervisorId])
+
   const { data: updated, error } = await supabase
     .from('clients')
     .update({
@@ -81,9 +106,9 @@ export async function updateClient(clientId: string, formData: FormData) {
       media_budget: rawBudget ? Number(rawBudget) : null,
       platforms: rawPlatforms.length > 0 ? rawPlatforms : null,
       has_external_crm: formData.get('has_external_crm') === 'true',
-      gestor_id: (formData.get('gestor_id') as string) || null,
-      social_media_id: (formData.get('social_media_id') as string) || null,
-      supervisor_id: (formData.get('supervisor_id') as string) || null,
+      gestor_id: gestorId,
+      social_media_id: socialMediaId,
+      supervisor_id: supervisorId,
     })
     .eq('id', clientId)
     .eq('organization_id', organizationId)
@@ -130,4 +155,5 @@ export async function softDeleteClient(clientId: string) {
   })
 
   revalidatePath('/clientes')
+  revalidatePath(`/clientes/${clientId}`)
 }

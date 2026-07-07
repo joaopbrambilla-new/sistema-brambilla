@@ -80,12 +80,15 @@ export async function updateCredential(
     update.password_encrypted = encrypt(rawPassword)
   }
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('client_credentials')
     .update(update)
     .eq('id', credentialId)
     .eq('organization_id', organizationId)
-  if (error) throw new Error(error.message)
+    .eq('client_id', clientId)
+    .select('id')
+    .single()
+  if (error || !updated) throw new Error('Credencial não encontrada')
 
   await writeAuditLog({
     organization_id: organizationId,
@@ -102,12 +105,15 @@ export async function updateCredential(
 export async function deleteCredential(credentialId: string, clientId: string) {
   const { supabase, actorId, organizationId } = await getInternalContext()
 
-  const { error } = await supabase
+  const { data: deleted, error } = await supabase
     .from('client_credentials')
     .delete()
     .eq('id', credentialId)
     .eq('organization_id', organizationId)
-  if (error) throw new Error(error.message)
+    .eq('client_id', clientId)
+    .select('id')
+    .single()
+  if (error || !deleted) throw new Error('Credencial não encontrada')
 
   await writeAuditLog({
     organization_id: organizationId,
@@ -124,9 +130,21 @@ export async function deleteCredential(credentialId: string, clientId: string) {
 // Decrypts and returns the plaintext password. Uses admin client to explicitly
 // select password_encrypted — which is omitted from all other queries by convention.
 export async function revealPassword(credentialId: string, clientId: string): Promise<string> {
-  const { organizationId } = await getInternalContext()
+  const { organizationId, actorId } = await getInternalContext()
 
   const admin = createAdminClient()
+
+  // Fix C2: check that the parent client is not soft-deleted
+  const { data: parentClient } = await admin
+    .from('clients')
+    .select('deleted_at')
+    .eq('id', clientId)
+    .eq('organization_id', organizationId)
+    .single()
+  if (!parentClient || parentClient.deleted_at !== null) {
+    throw new Error('Cliente não encontrado ou excluído')
+  }
+
   const { data, error } = await admin
     .from('client_credentials')
     .select('password_encrypted, organization_id')
@@ -138,5 +156,17 @@ export async function revealPassword(credentialId: string, clientId: string): Pr
   if (data.organization_id !== organizationId) throw new Error('Acesso negado')
   if (!data.password_encrypted) return ''
 
-  return decrypt(data.password_encrypted)
+  const plaintext = decrypt(data.password_encrypted)
+
+  // Fix C1: write audit log after decrypting
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: actorId,
+    action: 'read',
+    table_name: 'client_credentials',
+    record_id: credentialId,
+    diff: { revealed: true, client_id: clientId },
+  })
+
+  return plaintext
 }
