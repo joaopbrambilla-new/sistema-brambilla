@@ -73,7 +73,7 @@ export async function updateClient(clientId: string, formData: FormData) {
   const rawBudget = formData.get('media_budget') as string
   const rawPlatforms = formData.getAll('platforms') as string[]
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('clients')
     .update({
       name,
@@ -87,7 +87,9 @@ export async function updateClient(clientId: string, formData: FormData) {
     })
     .eq('id', clientId)
     .eq('organization_id', organizationId)
-  if (error) throw new Error(error.message)
+    .select('id')
+    .single()
+  if (error || !updated) throw new Error('Cliente não encontrado ou sem permissão para editar')
 
   await writeAuditLog({
     organization_id: organizationId,
@@ -109,12 +111,14 @@ export async function softDeleteClient(clientId: string) {
     throw new Error('Acesso negado: apenas admin_master e gestor podem excluir clientes')
   }
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('clients')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', clientId)
     .eq('organization_id', organizationId)
-  if (error) throw new Error(error.message)
+    .select('id')
+    .single()
+  if (error || !updated) throw new Error('Cliente não encontrado ou sem permissão para excluir')
 
   await writeAuditLog({
     organization_id: organizationId,

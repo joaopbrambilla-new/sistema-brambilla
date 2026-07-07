@@ -1,6 +1,6 @@
 'use client'
 
-import { useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { softDeleteClient } from '@/app/(internal)/clientes/actions'
 import type { UserRole } from '@/types/database'
@@ -20,12 +20,17 @@ interface Props {
 
 export default function ClientRow({ client, userRole }: Props) {
   const [isPending, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
   const canDelete = userRole === 'admin_master' || userRole === 'gestor'
 
   function handleDelete() {
     if (!confirm(`Tem certeza que deseja excluir "${client.name}"?`)) return
     startTransition(async () => {
-      await softDeleteClient(client.id)
+      try {
+        await softDeleteClient(client.id)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Erro ao excluir cliente')
+      }
     })
   }
 
@@ -63,6 +68,7 @@ export default function ClientRow({ client, userRole }: Props) {
           </button>
         )}
       </div>
+      {error && <p className="text-red-600 text-sm mt-1 px-4">{error}</p>}
     </div>
   )
 }
