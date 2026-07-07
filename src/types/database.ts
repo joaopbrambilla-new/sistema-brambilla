@@ -55,6 +55,7 @@ export interface Client {
   gestor_id: string | null
   social_media_id: string | null
   supervisor_id: string | null
+  converted_from_lead_id: string | null
   deleted_at: string | null
   created_at: string
   updated_at: string
@@ -96,4 +97,84 @@ export interface AdIntegration {
   last_refreshed_at: string | null
   created_at: string
   updated_at: string
+}
+
+// ---- Module 3: CRM Kanban ----
+
+export interface Pipeline {
+  id: string
+  organization_id: string
+  client_id: string | null
+  name: string
+  is_default: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface PipelineStage {
+  id: string
+  pipeline_id: string
+  name: string
+  position: number
+  color: string
+  created_at: string
+  updated_at: string
+}
+
+export type LeadSource = 'meta_lead_ads' | 'google_ads' | 'manual'
+export type LeadAdPlatform = 'meta' | 'google'
+export type LeadConversionStatus = 'none' | 'pending_review' | 'converted'
+export type LeadActivityType = 'stage_change' | 'note' | 'call' | 'whatsapp'
+
+export interface Lead {
+  id: string
+  organization_id: string
+  pipeline_id: string
+  stage_id: string
+  name: string
+  email: string | null
+  phone: string | null
+  source: LeadSource | null
+  campaign_id: string | null
+  ad_platform: LeadAdPlatform | null
+  custom_fields: Record<string, unknown>
+  conversion_status: LeadConversionStatus
+  converted_to_client_id: string | null
+  deleted_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface LeadActivity {
+  id: string
+  organization_id: string
+  lead_id: string
+  activity_type: LeadActivityType
+  from_stage_id: string | null
+  to_stage_id: string | null
+  body: string | null
+  created_by: string | null
+  created_at: string
+}
+
+export interface LeadReminder {
+  id: string
+  organization_id: string
+  lead_id: string
+  scheduled_at: string
+  message: string
+  sent: boolean
+  sent_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface WebhookEvent {
+  id: string
+  organization_id: string
+  source: 'meta' | 'google' | 'make'
+  external_id: string
+  payload: Record<string, unknown> | null
+  created_at: string
 }

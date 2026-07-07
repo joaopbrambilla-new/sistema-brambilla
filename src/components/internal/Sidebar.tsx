@@ -26,6 +26,14 @@ export function Sidebar({ role }: { role?: UserRole }) {
             {item.label}
           </Link>
         ))}
+        {(role === 'admin_master' || role === 'gestor') && (
+          <Link
+            href="/crm/pipelines"
+            className="block px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
+          >
+            Pipelines
+          </Link>
+        )}
         {role === 'admin_master' && (
           <Link
             href="/admin"

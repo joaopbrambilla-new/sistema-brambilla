@@ -3,7 +3,7 @@ import { updateSession } from '@/lib/supabase/middleware'
 import type { AppMetadata } from '@/types/database'
 
 // Routes accessible without authentication
-const PUBLIC_PREFIXES = ['/login', '/invite', '/auth/callback']
+const PUBLIC_PREFIXES = ['/login', '/invite', '/auth/callback', '/api/webhooks']
 
 // Routes that require user_type = 'internal'
 const INTERNAL_PREFIXES = [
