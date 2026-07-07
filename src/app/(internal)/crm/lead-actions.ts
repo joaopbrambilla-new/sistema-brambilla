@@ -125,7 +125,7 @@ export async function moveLead(leadId: string, newStageId: string) {
   if (error || !updated) throw new Error('Lead não encontrado')
 
   // Append stage_change activity (RLS allows internal INSERT)
-  await supabase.from('lead_activities').insert({
+  const { error: actError } = await supabase.from('lead_activities').insert({
     organization_id: organizationId,
     lead_id: leadId,
     activity_type: 'stage_change',
@@ -133,6 +133,7 @@ export async function moveLead(leadId: string, newStageId: string) {
     to_stage_id: newStageId,
     created_by: actorId,
   })
+  if (actError) throw new Error(actError.message)
 
   await writeAuditLog({
     organization_id: organizationId,
