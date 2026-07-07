@@ -84,6 +84,7 @@ export async function deletePipeline(pipelineId: string) {
     .from('leads')
     .select('id', { count: 'exact', head: true })
     .eq('pipeline_id', pipelineId)
+    .eq('organization_id', organizationId)
     .is('deleted_at', null)
   if (count && count > 0) throw new Error('Remova todos os leads antes de excluir o pipeline')
 
@@ -114,6 +115,14 @@ export async function createStage(pipelineId: string, formData: FormData) {
   if (!name) throw new Error('Nome é obrigatório')
 
   const { actorId, organizationId, supabase } = await getInternalContext()
+
+  const { data: pipeline, error: pipelineError } = await supabase
+    .from('pipelines')
+    .select('id')
+    .eq('id', pipelineId)
+    .eq('organization_id', organizationId)
+    .single()
+  if (pipelineError || !pipeline) throw new Error('Pipeline não encontrado')
 
   // Get max position in this pipeline
   const { data: stages } = await supabase
@@ -181,6 +190,7 @@ export async function deleteStage(stageId: string, pipelineId: string) {
     .from('leads')
     .select('id', { count: 'exact', head: true })
     .eq('stage_id', stageId)
+    .eq('organization_id', organizationId)
     .is('deleted_at', null)
   if (count && count > 0) throw new Error('Mova os leads antes de excluir o estágio')
 
@@ -207,7 +217,7 @@ export async function deleteStage(stageId: string, pipelineId: string) {
 }
 
 export async function reorderStages(pipelineId: string, orderedStageIds: string[]) {
-  const { organizationId, supabase } = await getInternalContext()
+  const { actorId, organizationId, supabase } = await getInternalContext()
 
   // Update positions in order — each stage in this pipeline
   const updates = orderedStageIds.map((id, index) =>
@@ -220,6 +230,15 @@ export async function reorderStages(pipelineId: string, orderedStageIds: string[
   const results = await Promise.all(updates)
   const failed = results.find(r => r.error)
   if (failed?.error) throw new Error(failed.error.message)
+
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: actorId,
+    action: 'update',
+    table_name: 'pipeline_stages',
+    record_id: orderedStageIds[0] ?? pipelineId,
+    diff: { reordered_pipeline_id: pipelineId, ordered_ids: orderedStageIds },
+  })
 
   revalidatePath(`/crm/pipelines/${pipelineId}`)
   revalidatePath('/crm')

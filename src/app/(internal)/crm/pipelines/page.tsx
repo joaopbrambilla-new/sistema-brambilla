@@ -45,7 +45,6 @@ export default async function PipelinesPage() {
                 <button
                   type="submit"
                   className="text-sm text-red-500 hover:underline"
-                  onClick={e => { if (!confirm('Excluir pipeline?')) e.preventDefault() }}
                 >
                   Excluir
                 </button>
