@@ -131,6 +131,7 @@ export async function revealPassword(credentialId: string, clientId: string): Pr
     .from('client_credentials')
     .select('password_encrypted, organization_id')
     .eq('id', credentialId)
+    .eq('client_id', clientId)
     .single()
 
   if (error || !data) throw new Error('Credencial não encontrada')
