@@ -120,6 +120,10 @@ CREATE POLICY "profiles_internal_update"
   USING (
     organization_id = (auth.jwt() -> 'app_metadata' ->> 'organization_id')::uuid
     AND (auth.jwt() -> 'app_metadata' ->> 'user_type') = 'internal'
+    AND (
+      (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin_master'
+      OR id = auth.uid()
+    )
   )
   WITH CHECK (
     organization_id = (auth.jwt() -> 'app_metadata' ->> 'organization_id')::uuid

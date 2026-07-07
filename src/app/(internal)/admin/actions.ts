@@ -47,24 +47,30 @@ export async function inviteUser(formData: FormData) {
 
   const userId = inviteData.user.id
 
-  // Set app_metadata — must be service role; never done from client
-  await admin.auth.admin.updateUserById(userId, {
-    app_metadata: {
-      user_type: 'internal',
-      organization_id: organizationId,
-      role,
-    },
-  })
+  // Set app_metadata and create profile. If profile insert fails, delete the auth user
+  // to avoid an orphaned invite (auth user without a profiles row).
+  try {
+    await admin.auth.admin.updateUserById(userId, {
+      app_metadata: {
+        user_type: 'internal',
+        organization_id: organizationId,
+        role,
+      },
+    })
 
-  // Create profile row
-  const { error: profileError } = await admin.from('profiles').insert({
-    id: userId,
-    organization_id: organizationId,
-    user_type: 'internal',
-    role,
-    full_name: fullName,
-  })
-  if (profileError) throw new Error(profileError.message)
+    const { error: profileError } = await admin.from('profiles').insert({
+      id: userId,
+      organization_id: organizationId,
+      user_type: 'internal',
+      role,
+      full_name: fullName,
+    })
+    if (profileError) throw new Error(profileError.message)
+  } catch (err) {
+    // Roll back: delete the auth user so the invite does not leave an orphan
+    await admin.auth.admin.deleteUser(userId)
+    throw err
+  }
 
   await writeAuditLog({
     organization_id: organizationId,
@@ -84,12 +90,15 @@ export async function updateUserRole(userId: string, newRole: UserRole) {
   const { actorId, organizationId } = await getActorContext()
   const admin = createAdminClient()
 
-  // Capture current role for audit diff
+  // Capture current role for audit diff; also verifies target belongs to same org
   const { data: currentProfile } = await admin
     .from('profiles')
-    .select('role')
+    .select('role, organization_id')
     .eq('id', userId)
     .single()
+  if (!currentProfile || currentProfile.organization_id !== organizationId) {
+    throw new Error('Usuário não encontrado nesta organização')
+  }
 
   // Update app_metadata with new role
   const { error: metaError } = await admin.auth.admin.updateUserById(userId, {
@@ -131,12 +140,15 @@ export async function deleteUser(userId: string) {
   if (userId === actorId) throw new Error('Não é possível excluir a própria conta')
   const admin = createAdminClient()
 
-  // Capture profile before deletion for audit record
+  // Capture profile before deletion; also verifies target belongs to same org
   const { data: profile } = await admin
     .from('profiles')
-    .select('role, full_name')
+    .select('role, full_name, organization_id')
     .eq('id', userId)
     .single()
+  if (!profile || profile.organization_id !== organizationId) {
+    throw new Error('Usuário não encontrado nesta organização')
+  }
 
   // Delete auth user — ON DELETE CASCADE removes the profiles row
   const { error } = await admin.auth.admin.deleteUser(userId)
