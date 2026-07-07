@@ -92,15 +92,25 @@ export async function updateUserRole(userId: string, newRole: UserRole) {
     .single()
 
   // Update app_metadata with new role
-  await admin.auth.admin.updateUserById(userId, {
-    app_metadata: { role: newRole },
+  const { error: metaError } = await admin.auth.admin.updateUserById(userId, {
+    app_metadata: {
+      user_type: 'internal',
+      organization_id: organizationId,
+      role: newRole,
+    },
   })
+  if (metaError) throw new Error(metaError.message)
 
   // Update profile row
-  await admin.from('profiles').update({ role: newRole }).eq('id', userId)
+  const { error: profileUpdateError } = await admin
+    .from('profiles')
+    .update({ role: newRole })
+    .eq('id', userId)
+  if (profileUpdateError) throw new Error(profileUpdateError.message)
 
-  // Invalidate all active sessions — forces re-login with new token
-  await admin.auth.admin.signOut(userId, 'global')
+  // Invalidate all active sessions — forces re-login with new token (R1)
+  const { error: signOutError } = await admin.auth.admin.signOut(userId, 'global')
+  if (signOutError) throw new Error(signOutError.message)
 
   await writeAuditLog({
     organization_id: organizationId,
@@ -118,6 +128,7 @@ export async function updateUserRole(userId: string, newRole: UserRole) {
 // auth.admin.deleteUser removes the auth.users row → CASCADE deletes profiles row.
 export async function deleteUser(userId: string) {
   const { actorId, organizationId } = await getActorContext()
+  if (userId === actorId) throw new Error('Não é possível excluir a própria conta')
   const admin = createAdminClient()
 
   // Capture profile before deletion for audit record
