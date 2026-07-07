@@ -5,12 +5,15 @@ import { createClient } from '@/lib/supabase/server'
 import { writeAuditLog } from '@/lib/audit'
 import type { AppMetadata, UserRole } from '@/types/database'
 
-async function getInternalContext() {
+async function getInternalContext(requireManagerRole = false) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Não autenticado')
   const metadata = user.app_metadata as AppMetadata
   if (metadata.user_type !== 'internal') throw new Error('Acesso negado')
+  if (requireManagerRole && metadata.role !== 'admin_master' && metadata.role !== 'gestor') {
+    throw new Error('Acesso negado — somente gestores e admins podem gerenciar pipelines')
+  }
   return {
     actorId: user.id,
     organizationId: metadata.organization_id,
@@ -25,7 +28,7 @@ export async function createPipeline(formData: FormData) {
   const isDefault = formData.get('is_default') === 'true'
   if (!name) throw new Error('Nome é obrigatório')
 
-  const { actorId, organizationId, supabase } = await getInternalContext()
+  const { actorId, organizationId, supabase } = await getInternalContext(true)
 
   const { data, error } = await supabase
     .from('pipelines')
@@ -52,7 +55,7 @@ export async function updatePipeline(pipelineId: string, formData: FormData) {
   const isDefault = formData.get('is_default') === 'true'
   if (!name) throw new Error('Nome é obrigatório')
 
-  const { actorId, organizationId, supabase } = await getInternalContext()
+  const { actorId, organizationId, supabase } = await getInternalContext(true)
 
   const { data: updated, error } = await supabase
     .from('pipelines')
@@ -77,7 +80,7 @@ export async function updatePipeline(pipelineId: string, formData: FormData) {
 }
 
 export async function deletePipeline(pipelineId: string) {
-  const { actorId, organizationId, supabase } = await getInternalContext()
+  const { actorId, organizationId, supabase } = await getInternalContext(true)
 
   // Refuse if leads exist in any stage of this pipeline
   const { count } = await supabase
@@ -114,7 +117,7 @@ export async function createStage(pipelineId: string, formData: FormData) {
   const color = (formData.get('color') as string) || '#6366f1'
   if (!name) throw new Error('Nome é obrigatório')
 
-  const { actorId, organizationId, supabase } = await getInternalContext()
+  const { actorId, organizationId, supabase } = await getInternalContext(true)
 
   const { data: pipeline, error: pipelineError } = await supabase
     .from('pipelines')
@@ -158,7 +161,7 @@ export async function updateStage(stageId: string, pipelineId: string, formData:
   const color = (formData.get('color') as string) || '#6366f1'
   if (!name) throw new Error('Nome é obrigatório')
 
-  const { actorId, organizationId, supabase } = await getInternalContext()
+  const { actorId, organizationId, supabase } = await getInternalContext(true)
 
   const { data: updated, error } = await supabase
     .from('pipeline_stages')
@@ -183,7 +186,7 @@ export async function updateStage(stageId: string, pipelineId: string, formData:
 }
 
 export async function deleteStage(stageId: string, pipelineId: string) {
-  const { actorId, organizationId, supabase } = await getInternalContext()
+  const { actorId, organizationId, supabase } = await getInternalContext(true)
 
   // Refuse if leads exist in this stage
   const { count } = await supabase
@@ -217,7 +220,7 @@ export async function deleteStage(stageId: string, pipelineId: string) {
 }
 
 export async function reorderStages(pipelineId: string, orderedStageIds: string[]) {
-  const { actorId, organizationId, supabase } = await getInternalContext()
+  const { actorId, organizationId, supabase } = await getInternalContext(true)
 
   // Update positions in order — each stage in this pipeline
   const updates = orderedStageIds.map((id, index) =>
