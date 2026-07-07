@@ -115,6 +115,15 @@ export async function moveLead(leadId: string, newStageId: string) {
 
   const fromStageId = lead.stage_id
 
+  // Verify target stage belongs to the same pipeline (prevents cross-pipeline moves)
+  const { data: targetStage, error: stageError } = await supabase
+    .from('pipeline_stages')
+    .select('id')
+    .eq('id', newStageId)
+    .eq('pipeline_id', lead.pipeline_id)
+    .single()
+  if (stageError || !targetStage) throw new Error('Estágio inválido para este pipeline')
+
   const { data: updated, error } = await supabase
     .from('leads')
     .update({ stage_id: newStageId })

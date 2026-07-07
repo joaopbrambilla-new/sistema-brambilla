@@ -55,6 +55,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: idempotencyError.message }, { status: 500 })
   }
 
+  // Verify pipeline belongs to this organization
+  const { data: pipeline, error: pipelineError } = await admin
+    .from('pipelines')
+    .select('id, organization_id')
+    .eq('id', pipeline_id)
+    .single()
+
+  if (pipelineError || !pipeline || pipeline.organization_id !== organizationId) {
+    return NextResponse.json({ error: 'Pipeline not found for this organization' }, { status: 422 })
+  }
+
   // Get first stage of the target pipeline (lowest position)
   const { data: stage, error: stageError } = await admin
     .from('pipeline_stages')
@@ -65,7 +76,7 @@ export async function POST(request: NextRequest) {
     .single()
 
   if (stageError || !stage) {
-    return NextResponse.json({ error: 'Pipeline or first stage not found' }, { status: 422 })
+    return NextResponse.json({ error: 'Pipeline has no stages' }, { status: 422 })
   }
 
   const { data: lead, error: leadError } = await admin.from('leads').insert({
@@ -77,7 +88,7 @@ export async function POST(request: NextRequest) {
     phone: phone ?? null,
     source: ['meta', 'google', 'make'].includes(source) ? null : source,
     campaign_id: campaign_id ?? null,
-    ad_platform: ad_platform ?? null,
+    ad_platform: (ad_platform === 'meta' || ad_platform === 'google') ? ad_platform : null,
   }).select('id').single()
 
   if (leadError) {

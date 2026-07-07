@@ -230,7 +230,7 @@ export async function approveConversion(leadId: string, formData: FormData) {
   if (clientError || !newClient) throw new Error(clientError?.message ?? 'Erro ao criar cliente')
 
   // Update lead: mark as converted
-  await supabase
+  const { error: leadUpdateError } = await supabase
     .from('leads')
     .update({
       conversion_status: 'converted',
@@ -238,13 +238,15 @@ export async function approveConversion(leadId: string, formData: FormData) {
     })
     .eq('id', leadId)
     .eq('organization_id', organizationId)
+  if (leadUpdateError) throw new Error(leadUpdateError.message)
 
   // Update client: link back to lead
-  await supabase
+  const { error: clientUpdateError } = await supabase
     .from('clients')
     .update({ converted_from_lead_id: leadId })
     .eq('id', newClient.id)
     .eq('organization_id', organizationId)
+  if (clientUpdateError) throw new Error(clientUpdateError.message)
 
   await writeAuditLog({
     organization_id: organizationId,
