@@ -25,9 +25,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL('/clientes?error=google_oauth_state', request.url))
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL!
-  const googleClientId = process.env.GOOGLE_ADS_CLIENT_ID!
-  const googleClientSecret = process.env.GOOGLE_ADS_CLIENT_SECRET!
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL
+  const googleClientId = process.env.GOOGLE_ADS_CLIENT_ID
+  const googleClientSecret = process.env.GOOGLE_ADS_CLIENT_SECRET
+  if (!appUrl || !googleClientId || !googleClientSecret) {
+    return NextResponse.redirect(new URL('/criativos?error=config', request.url))
+  }
 
   // Exchange code for tokens
   const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -83,7 +86,7 @@ export async function GET(request: NextRequest) {
     .single()
 
   if (existing) {
-    await supabase
+    const { error: updateError } = await supabase
       .from('ad_integrations')
       .update({
         account_id: accountId,
@@ -93,6 +96,18 @@ export async function GET(request: NextRequest) {
         last_refreshed_at: new Date().toISOString(),
       })
       .eq('id', existing.id)
+    if (updateError) {
+      console.error('[ads/google callback] token update failed:', updateError.message)
+      return NextResponse.redirect(new URL(`${appUrl}/clientes/${clientId}?error=db`, request.url))
+    }
+    await writeAuditLog({
+      organization_id: organizationId,
+      actor_id: actorId,
+      action: 'update',
+      table_name: 'ad_integrations',
+      record_id: existing.id,
+      diff: { platform: 'google_ads', reconnected: true },
+    })
   } else {
     const { data: inserted } = await supabase
       .from('ad_integrations')

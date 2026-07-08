@@ -45,7 +45,7 @@ export async function getAdAuthUrl(
     if (!clientId_) throw new Error('GOOGLE_ADS_CLIENT_ID não configurado')
     const redirectUri = encodeURIComponent(`${appUrl}/api/ads/callback/google`)
     const scope = encodeURIComponent('https://www.googleapis.com/auth/adwords')
-    return `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId_}&redirect_uri=${redirectUri}&response_type=code&scope=${scope}&access_type=offline&prompt=consent&state=${state}`
+    return `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId_}&redirect_uri=${redirectUri}&response_type=code&scope=${scope}&access_type=offline&prompt=consent&state=${encodeURIComponent(state)}`
   }
 
   // meta
@@ -59,20 +59,16 @@ export async function getAdAuthUrl(
 export async function disconnectAdIntegration(integrationId: string): Promise<void> {
   const { actorId, organizationId, supabase } = await getManagerContext()
 
-  const { data: integration, error: fetchError } = await supabase
+  const { data: deleted, error } = await supabase
     .from('ad_integrations')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', integrationId)
+    .eq('organization_id', organizationId)
+    .is('deleted_at', null)
     .select('id, client_id, platform')
-    .eq('id', integrationId)
-    .eq('organization_id', organizationId)
     .single()
-  if (fetchError || !integration) throw new Error('Integração não encontrada')
-
-  const { error } = await supabase
-    .from('ad_integrations')
-    .delete()
-    .eq('id', integrationId)
-    .eq('organization_id', organizationId)
-  if (error) throw new Error(error.message)
+  if (error || !deleted) throw new Error('Integração não encontrada')
+  const integration = deleted
 
   await writeAuditLog({
     organization_id: organizationId,
