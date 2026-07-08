@@ -53,7 +53,6 @@ export default async function ExternalLeadsPage() {
       .select('id, name, email, phone, source, stage_id, conversion_status, created_at')
       .eq('pipeline_id', pipeline.id)
       .eq('organization_id', organizationId)
-      .eq('client_id', clientId)
       .is('deleted_at', null)
       .order('created_at', { ascending: false }),
     supabase

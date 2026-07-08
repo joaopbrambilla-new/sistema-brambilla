@@ -43,8 +43,7 @@ export default async function ClienteDetailPage({ params }: Props) {
     supabase
       .from('ad_integrations')
       .select('id, platform, account_id, token_expires_at, last_refreshed_at, created_at, updated_at, organization_id, client_id')
-      .eq('client_id', params.id)
-      .is('deleted_at', null),
+      .eq('client_id', params.id),
   ])
 
   if (clientResult.error || !clientResult.data) notFound()

@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   const googleClientId = process.env.GOOGLE_ADS_CLIENT_ID
   const googleClientSecret = process.env.GOOGLE_ADS_CLIENT_SECRET
   if (!appUrl || !googleClientId || !googleClientSecret) {
-    return NextResponse.redirect(new URL('/criativos?error=config', request.url))
+    return NextResponse.redirect(new URL('/clientes?error=config', request.url))
   }
 
   // Exchange code for tokens

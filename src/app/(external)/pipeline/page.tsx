@@ -45,7 +45,6 @@ export default async function ExternalPipelinePage() {
       .select('id, name, source, stage_id, created_at')
       .eq('pipeline_id', pipeline.id)
       .eq('organization_id', organizationId)
-      .eq('client_id', clientId)
       .is('deleted_at', null)
       .neq('conversion_status', 'converted')
       .order('created_at', { ascending: false }),

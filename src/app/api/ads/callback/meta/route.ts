@@ -88,7 +88,6 @@ export async function GET(request: NextRequest) {
     .eq('client_id', clientId)
     .eq('organization_id', organizationId)
     .eq('platform', 'meta')
-    .is('deleted_at', null)
     .maybeSingle()
 
   const encryptedToken = encrypt(longData.access_token)

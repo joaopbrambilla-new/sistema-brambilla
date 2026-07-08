@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { fetchGoogleAdsMetrics } from '@/lib/ads/google'
 import { fetchMetaMetrics } from '@/lib/ads/meta'
@@ -83,7 +83,10 @@ function MetricsTable({ report }: { report: AdsReport }) {
 export default async function RelatorioClientePage({ params, searchParams }: Props) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const organizationId = (user?.app_metadata as AppMetadata)?.organization_id
+  if (!user) redirect('/login')
+  const metadata = user.app_metadata as AppMetadata
+  if (metadata.user_type !== 'internal') redirect('/login')
+  const organizationId = metadata.organization_id
 
   const rawPeriod = searchParams.period
   const period: Period = VALID_PERIODS.includes(rawPeriod as Period)

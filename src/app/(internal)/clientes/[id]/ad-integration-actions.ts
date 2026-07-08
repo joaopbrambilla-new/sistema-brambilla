@@ -61,10 +61,9 @@ export async function disconnectAdIntegration(integrationId: string): Promise<vo
 
   const { data: deleted, error } = await supabase
     .from('ad_integrations')
-    .update({ deleted_at: new Date().toISOString() })
+    .delete()
     .eq('id', integrationId)
     .eq('organization_id', organizationId)
-    .is('deleted_at', null)
     .select('id, client_id, platform')
     .single()
   if (error || !deleted) throw new Error('Integração não encontrada')
