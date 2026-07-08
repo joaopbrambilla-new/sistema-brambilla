@@ -59,11 +59,12 @@ export function TaskRow({ task, canDelete }: Props) {
     })
   }
 
+  const todayStr = new Date().toLocaleDateString('sv') // 'sv' locale → 'YYYY-MM-DD'
   const isOverdue =
     task.due_date &&
     task.status !== 'done' &&
     task.status !== 'cancelled' &&
-    new Date(task.due_date) < new Date()
+    task.due_date < todayStr
 
   return (
     <div className={`flex items-center justify-between border rounded-lg px-4 py-3 bg-white ${isPending ? 'opacity-60' : ''}`}>
