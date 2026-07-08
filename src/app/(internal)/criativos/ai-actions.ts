@@ -28,7 +28,9 @@ export async function generateBrief(
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Não autenticado')
-  const organizationId = (user.app_metadata as AppMetadata)?.organization_id
+  const metadata = user.app_metadata as AppMetadata
+  if (metadata.user_type !== 'internal') throw new Error('Acesso negado')
+  const organizationId = metadata?.organization_id
 
   // Verify client belongs to org
   const { data: client } = await supabase

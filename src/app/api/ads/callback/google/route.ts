@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
       diff: { platform: 'google_ads', reconnected: true },
     })
   } else {
-    const { data: inserted } = await supabase
+    const { data: inserted, error: insertError } = await supabase
       .from('ad_integrations')
       .insert({
         organization_id: organizationId,
@@ -123,16 +123,18 @@ export async function GET(request: NextRequest) {
       })
       .select('id')
       .single()
-    if (inserted) {
-      await writeAuditLog({
-        organization_id: organizationId,
-        actor_id: actorId,
-        action: 'insert',
-        table_name: 'ad_integrations',
-        record_id: inserted.id,
-        diff: { platform: 'google_ads', client_id: clientId },
-      })
+    if (insertError || !inserted) {
+      console.error('[ads/google callback] insert failed:', insertError?.message)
+      return NextResponse.redirect(new URL(`${appUrl}/clientes/${clientId}?error=db`, request.url))
     }
+    await writeAuditLog({
+      organization_id: organizationId,
+      actor_id: actorId,
+      action: 'insert',
+      table_name: 'ad_integrations',
+      record_id: inserted.id,
+      diff: { platform: 'google_ads', client_id: clientId },
+    })
   }
 
   return NextResponse.redirect(new URL(`/clientes/${clientId}?connected=google`, request.url))

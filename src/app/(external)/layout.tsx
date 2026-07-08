@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import Link from 'next/link'
 import type { AppMetadata } from '@/types/database'
 
@@ -19,10 +20,12 @@ export default async function ExternalLayout({
   const clientId = metadata.client_id as string | undefined
   let clientName = 'Portal do Cliente'
   if (clientId) {
-    const { data: client } = await supabase
+    const adminSupabase = createAdminClient()
+    const { data: client } = await adminSupabase
       .from('clients')
       .select('name')
       .eq('id', clientId)
+      .is('deleted_at', null)
       .single()
     if (client?.name) clientName = client.name
   }
