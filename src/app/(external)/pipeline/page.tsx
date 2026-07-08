@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import type { AppMetadata } from '@/types/database'
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -11,8 +12,11 @@ const SOURCE_LABELS: Record<string, string> = {
 export default async function ExternalPipelinePage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const metadata = user!.app_metadata as AppMetadata
-  const clientId = metadata.client_id as string
+  if (!user) redirect('/login')
+  const metadata = user.app_metadata as AppMetadata
+  const organizationId = metadata.organization_id
+  const clientId = metadata.client_id
+  if (!organizationId || !clientId) redirect('/login')
 
   // Find the default pipeline for this client
   const { data: pipeline } = await supabase
@@ -40,7 +44,8 @@ export default async function ExternalPipelinePage() {
       .from('leads')
       .select('id, name, source, stage_id, created_at')
       .eq('pipeline_id', pipeline.id)
-      .eq('organization_id', metadata.organization_id)
+      .eq('organization_id', organizationId)
+      .eq('client_id', clientId)
       .is('deleted_at', null)
       .neq('conversion_status', 'converted')
       .order('created_at', { ascending: false }),
