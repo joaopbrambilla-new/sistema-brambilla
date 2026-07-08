@@ -216,3 +216,49 @@ export interface Task {
   created_at: string
   updated_at: string
 }
+
+// ---- Module 5: Criativos ----
+
+export type CreativeRequestStatus =
+  | 'draft'
+  | 'requested'
+  | 'in_progress'
+  | 'review'
+  | 'done'
+  | 'cancelled'
+
+export type CreativeRequestType = 'image' | 'video' | 'site'
+
+export interface CreativeRequestAttachment {
+  storage_path: string
+  filename: string
+  size: number
+  content_type: string
+}
+
+export interface CreativeRequest {
+  id: string
+  organization_id: string
+  client_id: string
+  requested_by: string | null
+  assigned_to: string | null
+  request_type: CreativeRequestType
+  title: string
+  brief: string | null
+  ai_generated: boolean
+  status: CreativeRequestStatus
+  attachments: CreativeRequestAttachment[]
+  revision_count: number
+  deleted_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CreativeRequestComment {
+  id: string
+  organization_id: string
+  creative_request_id: string
+  author_id: string | null
+  body: string
+  created_at: string
+}
