@@ -53,7 +53,7 @@ export async function getAdAuthUrl(
   if (!metaAppId) throw new Error('META_APP_ID não configurado')
   const redirectUri = encodeURIComponent(`${appUrl}/api/ads/callback/meta`)
   const scope = encodeURIComponent('ads_read,ads_management')
-  return `https://www.facebook.com/v20.0/dialog/oauth?client_id=${metaAppId}&redirect_uri=${redirectUri}&scope=${scope}&state=${state}&response_type=code`
+  return `https://www.facebook.com/v20.0/dialog/oauth?client_id=${metaAppId}&redirect_uri=${redirectUri}&scope=${scope}&state=${encodeURIComponent(state)}&response_type=code`
 }
 
 export async function disconnectAdIntegration(integrationId: string): Promise<void> {

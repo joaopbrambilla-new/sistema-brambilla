@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
     {
       headers: {
         Authorization: `Bearer ${tokenData.access_token}`,
-        'developer-token': process.env.GOOGLE_ADS_DEVELOPER_TOKEN!,
+        'developer-token': process.env.GOOGLE_ADS_DEVELOPER_TOKEN ?? '',
       },
     }
   )
