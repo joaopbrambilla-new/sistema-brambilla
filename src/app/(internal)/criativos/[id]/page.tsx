@@ -46,6 +46,7 @@ export default async function CriativoDetailPage({ params }: Props) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   const role = (user?.app_metadata as AppMetadata)?.role as UserRole
+  const organizationId = (user?.app_metadata as AppMetadata)?.organization_id
   const canManage = MANAGER_ROLES.includes(role)
 
   const [{ data: request }, { data: comments }, { data: members }] = await Promise.all([
@@ -64,6 +65,7 @@ export default async function CriativoDetailPage({ params }: Props) {
       .from('profiles')
       .select('id, full_name')
       .eq('user_type', 'internal')
+      .eq('organization_id', organizationId)
       .order('full_name', { ascending: true }),
   ])
 

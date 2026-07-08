@@ -25,14 +25,14 @@ export async function addComment(requestId: string, body: string) {
   const { actorId, organizationId, supabase } = await getInternalContext()
 
   // Verify request exists and belongs to org
-  const { data: request } = await supabase
+  const { data: request, error: fetchError } = await supabase
     .from('creative_requests')
     .select('id')
     .eq('id', requestId)
     .eq('organization_id', organizationId)
     .is('deleted_at', null)
     .single()
-  if (!request) throw new Error('Solicitação não encontrada')
+  if (fetchError || !request) throw new Error('Solicitação não encontrada')
 
   const { data, error } = await supabase
     .from('creative_request_comments')

@@ -36,7 +36,8 @@ export async function uploadAttachment(requestId: string, formData: FormData) {
     .single()
   if (fetchError || !request) throw new Error('Solicitação não encontrada')
 
-  const storagePath = `${organizationId}/${requestId}/${Date.now()}-${file.name}`
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+  const storagePath = `${organizationId}/${requestId}/${Date.now()}-${safeName}`
   const buffer = Buffer.from(await file.arrayBuffer())
 
   const { error: uploadError } = await supabase.storage
@@ -57,7 +58,16 @@ export async function uploadAttachment(requestId: string, formData: FormData) {
     .update({ attachments: [...currentAttachments, newAttachment] })
     .eq('id', requestId)
     .eq('organization_id', organizationId)
-  if (updateError) throw new Error(updateError.message)
+  if (updateError) {
+    // Best-effort Storage rollback — don't let cleanup failure shadow the DB error
+    const { error: rollbackError } = await supabase.storage.from('criativos').remove([storagePath])
+    if (rollbackError) {
+      console.error('[storage] rollback failed after DB update error — orphaned file:', storagePath, rollbackError.message)
+    } else {
+      console.error('[storage] rollback succeeded after DB update error — file removed:', storagePath)
+    }
+    throw new Error(updateError.message)
+  }
 
   await writeAuditLog({
     organization_id: organizationId,
@@ -91,16 +101,19 @@ export async function removeAttachment(requestId: string, storagePath: string) {
   const currentAttachments = (request.attachments as CreativeRequestAttachment[]) ?? []
   const updated = currentAttachments.filter(a => a.storage_path !== storagePath)
 
-  // Remove from storage first
-  const { error: storageError } = await supabase.storage.from('criativos').remove([storagePath])
-  if (storageError) throw new Error(`Falha ao remover arquivo: ${storageError.message}`)
-
+  // Update DB first — if this fails, Storage is untouched (no orphan risk)
   const { error: updateError } = await supabase
     .from('creative_requests')
     .update({ attachments: updated })
     .eq('id', requestId)
     .eq('organization_id', organizationId)
   if (updateError) throw new Error(updateError.message)
+
+  // DB record is clean — now remove from Storage (best-effort)
+  const { error: storageError } = await supabase.storage.from('criativos').remove([storagePath])
+  if (storageError) {
+    console.error('[storage] orphaned file after successful DB update — manual cleanup needed:', storagePath, storageError.message)
+  }
 
   await writeAuditLog({
     organization_id: organizationId,

@@ -101,6 +101,7 @@ export async function updateRequestStatus(requestId: string, status: CreativeReq
     .select('revision_count')
     .eq('id', requestId)
     .eq('organization_id', organizationId)
+    .is('deleted_at', null)
     .single()
   if (fetchError || !current) throw new Error('Solicitação não encontrada')
 
