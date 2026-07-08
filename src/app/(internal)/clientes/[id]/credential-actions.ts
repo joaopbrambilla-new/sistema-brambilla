@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { encrypt, decrypt } from '@/lib/crypto'
 import { writeAuditLog } from '@/lib/audit'
-import type { AppMetadata } from '@/types/database'
+import type { AppMetadata, UserRole } from '@/types/database'
 
 async function getInternalContext() {
   const supabase = await createClient()
@@ -21,6 +21,7 @@ async function getInternalContext() {
     supabase,
     actorId: user.id,
     organizationId: metadata.organization_id,
+    metadata,
   }
 }
 
@@ -127,10 +128,16 @@ export async function deleteCredential(credentialId: string, clientId: string) {
   revalidatePath(`/clientes/${clientId}`)
 }
 
+const MANAGER_ROLES: UserRole[] = ['admin_master', 'gestor']
+
 // Decrypts and returns the plaintext password. Uses admin client to explicitly
 // select password_encrypted — which is omitted from all other queries by convention.
 export async function revealPassword(credentialId: string, clientId: string): Promise<string> {
-  const { organizationId, actorId } = await getInternalContext()
+  const { organizationId, actorId, metadata } = await getInternalContext()
+
+  if (!MANAGER_ROLES.includes(metadata.role as UserRole)) {
+    throw new Error('Acesso negado: apenas admin_master e gestor podem visualizar credenciais')
+  }
 
   const admin = createAdminClient()
 

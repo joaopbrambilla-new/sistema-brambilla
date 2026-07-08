@@ -44,7 +44,7 @@ export async function inviteUser(formData: FormData) {
   // Send invite email via Supabase Auth
   const { data: inviteData, error: inviteError } =
     await admin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`,
+      redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`,
     })
   if (inviteError) throw new Error(inviteError.message)
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { writeAuditLog } from '@/lib/audit'
 
 export async function POST(request: NextRequest) {
   const secret = request.headers.get('x-webhook-secret')
@@ -94,6 +95,15 @@ export async function POST(request: NextRequest) {
   if (leadError) {
     return NextResponse.json({ error: leadError.message }, { status: 500 })
   }
+
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: 'webhook',
+    action: 'insert',
+    table_name: 'leads',
+    record_id: lead.id,
+    diff: { source },
+  })
 
   return NextResponse.json({ ok: true, lead_id: lead.id })
 }

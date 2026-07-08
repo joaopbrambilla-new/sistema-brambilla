@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { writeAuditLog } from '@/lib/audit'
 import type { AppMetadata, CreativeRequestType } from '@/types/database'
 
 const BLOCK_LABELS: Record<string, string> = {
@@ -31,6 +32,7 @@ export async function generateBrief(
   const metadata = user.app_metadata as AppMetadata
   if (metadata.user_type !== 'internal') throw new Error('Acesso negado')
   const organizationId = metadata?.organization_id
+  const actorId = user.id
 
   // Verify client belongs to org
   const { data: client } = await supabase
@@ -80,6 +82,15 @@ Escreva o brief em português do Brasil. Inclua: objetivo, público-alvo, mensag
 
   const text: string | undefined = data.candidates?.[0]?.content?.parts?.[0]?.text
   if (!text) throw new Error('Resposta vazia da API de IA')
+
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: actorId,
+    action: 'read',
+    table_name: 'knowledge_blocks',
+    record_id: clientId,
+    diff: { ai_generation: true, request_type: requestType },
+  })
 
   return text.trim()
 }
