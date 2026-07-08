@@ -11,6 +11,7 @@ interface AdsMetricRow {
   conversions: number
   ctr: number
   cpc: number
+  cpm: number
 }
 
 export interface AdsReport {
@@ -31,13 +32,17 @@ async function refreshGoogleTokenIfNeeded(integration: AdIntegrationWithTokens):
     return decrypt(integration.access_token_encrypted)
   }
 
+  const googleClientId = process.env.GOOGLE_ADS_CLIENT_ID
+  const googleClientSecret = process.env.GOOGLE_ADS_CLIENT_SECRET
+  if (!googleClientId || !googleClientSecret) throw new Error('Google Ads OAuth credentials not configured')
+
   const refreshToken = decrypt(integration.refresh_token_encrypted)
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: process.env.GOOGLE_ADS_CLIENT_ID!,
-      client_secret: process.env.GOOGLE_ADS_CLIENT_SECRET!,
+      client_id: googleClientId,
+      client_secret: googleClientSecret,
       refresh_token: refreshToken,
       grant_type: 'refresh_token',
     }),
@@ -49,7 +54,7 @@ async function refreshGoogleTokenIfNeeded(integration: AdIntegrationWithTokens):
 
   const newExpiresAt = new Date(Date.now() + data.expires_in * 1000).toISOString()
   const supabase = await createClient()
-  await supabase
+  const { error: updateError } = await supabase
     .from('ad_integrations')
     .update({
       access_token_encrypted: encrypt(data.access_token),
@@ -57,6 +62,10 @@ async function refreshGoogleTokenIfNeeded(integration: AdIntegrationWithTokens):
       last_refreshed_at: new Date().toISOString(),
     })
     .eq('id', integration.id)
+  if (updateError) {
+    console.error('[ads] token refresh DB update failed:', updateError.message)
+    // don't throw — proceed with the in-memory token even if DB write failed
+  }
 
   return data.access_token as string
 }
@@ -126,6 +135,7 @@ export async function fetchGoogleAdsMetrics(
       conversions: Number(metrics.conversions ?? 0),
       ctr: Number(metrics.ctr ?? 0) * 100,
       cpc: Number(metrics.averageCpc ?? 0) / 1_000_000,
+      cpm: impressions > 0 ? (spend / impressions) * 1000 : 0,
     }
   })
 

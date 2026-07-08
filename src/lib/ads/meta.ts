@@ -13,8 +13,9 @@ async function refreshMetaTokenIfNeeded(integration: AdIntegrationWithTokens): P
 
   if (!needsRefresh) return currentToken
 
-  const metaAppId = process.env.META_APP_ID!
-  const metaAppSecret = process.env.META_APP_SECRET!
+  const metaAppId = process.env.META_APP_ID
+  const metaAppSecret = process.env.META_APP_SECRET
+  if (!metaAppId || !metaAppSecret) throw new Error('Meta Ads OAuth credentials not configured')
 
   const res = await fetch(
     `https://graph.facebook.com/v20.0/oauth/access_token?grant_type=fb_exchange_token&client_id=${metaAppId}&client_secret=${metaAppSecret}&fb_exchange_token=${currentToken}`
@@ -29,7 +30,8 @@ async function refreshMetaTokenIfNeeded(integration: AdIntegrationWithTokens): P
   ).toISOString()
   const encryptedToken = encrypt(data.access_token)
   const supabase = await createClient()
-  await supabase
+  // Meta long-lived tokens are their own "refresh token" — store in both fields
+  const { error: updateError } = await supabase
     .from('ad_integrations')
     .update({
       access_token_encrypted: encryptedToken,
@@ -38,6 +40,10 @@ async function refreshMetaTokenIfNeeded(integration: AdIntegrationWithTokens): P
       last_refreshed_at: new Date().toISOString(),
     })
     .eq('id', integration.id)
+  if (updateError) {
+    console.error('[ads] token refresh DB update failed:', updateError.message)
+    // don't throw — proceed with the in-memory token even if DB write failed
+  }
 
   return data.access_token as string
 }
@@ -79,15 +85,18 @@ export async function fetchMetaMetrics(
     const conversions = actions
       .filter(a => ['purchase', 'lead', 'complete_registration'].includes(a.action_type))
       .reduce((sum, a) => sum + Number(a.value ?? 0), 0)
+    const impressions = Number(r.impressions ?? 0)
+    const spend = parseFloat(String(r.spend ?? '0'))
     return {
       campaignId: String(r.campaign_id ?? ''),
       campaignName: String(r.campaign_name ?? ''),
-      impressions: Number(r.impressions ?? 0),
+      impressions,
       clicks: Number(r.clicks ?? 0),
-      spend: parseFloat(String(r.spend ?? '0')),
+      spend,
       conversions,
       ctr: parseFloat(String(r.ctr ?? '0')),
       cpc: parseFloat(String(r.cpc ?? '0')),
+      cpm: impressions > 0 ? (spend / impressions) * 1000 : 0,
     }
   })
 
