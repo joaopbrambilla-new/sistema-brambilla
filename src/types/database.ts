@@ -99,6 +99,12 @@ export interface AdIntegration {
   updated_at: string
 }
 
+// Server-side only — token fields for Module 7. Never serialize to client, never select in UI queries.
+export interface AdIntegrationWithTokens extends AdIntegration {
+  access_token_encrypted: string
+  refresh_token_encrypted: string
+}
+
 // ---- Module 3: CRM Kanban ----
 
 export interface Pipeline {
