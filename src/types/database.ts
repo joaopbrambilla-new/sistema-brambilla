@@ -178,3 +178,41 @@ export interface WebhookEvent {
   payload: Record<string, unknown> | null
   created_at: string
 }
+
+// ---- Module 4: Tarefas ----
+
+export type TaskStatus = 'pending' | 'in_progress' | 'done' | 'cancelled'
+export type TaskTriggerType = 'client_created' | 'manual' | 'recurring'
+export type TaskRecurrenceInterval = 'daily' | 'weekly' | 'monthly'
+
+export interface TaskTemplate {
+  id: string
+  organization_id: string
+  client_id: string | null
+  title: string
+  description: string | null
+  trigger_type: TaskTriggerType
+  recurrence_interval: TaskRecurrenceInterval | null
+  assigned_role: UserRole | null
+  due_offset_days: number
+  position: number
+  created_at: string
+  updated_at: string
+}
+
+export interface Task {
+  id: string
+  organization_id: string
+  client_id: string | null
+  template_id: string | null
+  title: string
+  description: string | null
+  status: TaskStatus
+  assigned_to: string | null
+  due_date: string | null
+  completed_at: string | null
+  created_by: string | null
+  deleted_at: string | null
+  created_at: string
+  updated_at: string
+}
