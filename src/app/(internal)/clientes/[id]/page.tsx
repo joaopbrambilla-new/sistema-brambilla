@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { AppMetadata } from '@/types/database'
 import KnowledgeBlocksPanel from '@/components/clientes/KnowledgeBlocksPanel'
 import CredentialsPanel from '@/components/clientes/CredentialsPanel'
+import AdIntegrationsPanel from '@/components/clientes/AdIntegrationsPanel'
 
 interface Props {
   params: { id: string }
@@ -19,7 +20,7 @@ export default async function ClienteDetailPage({ params }: Props) {
   const metadata = user.app_metadata as AppMetadata
   if (metadata.user_type !== 'internal') redirect('/pipeline')
 
-  const [clientResult, blocksResult, credentialsResult] = await Promise.all([
+  const [clientResult, blocksResult, credentialsResult, integrationsResult] = await Promise.all([
     supabase
       .from('clients')
       .select(
@@ -39,6 +40,10 @@ export default async function ClienteDetailPage({ params }: Props) {
       .select('id, organization_id, client_id, label, username, notes, created_at, updated_at')
       .eq('client_id', params.id)
       .order('label'),
+    supabase
+      .from('ad_integrations')
+      .select('id, platform, account_id, token_expires_at, last_refreshed_at, created_at, updated_at, organization_id, client_id')
+      .eq('client_id', params.id),
   ])
 
   if (clientResult.error || !clientResult.data) notFound()
@@ -76,6 +81,11 @@ export default async function ClienteDetailPage({ params }: Props) {
       <CredentialsPanel
         clientId={params.id}
         credentials={credentialsResult.data ?? []}
+      />
+
+      <AdIntegrationsPanel
+        clientId={params.id}
+        integrations={integrationsResult.data ?? []}
       />
     </div>
   )
