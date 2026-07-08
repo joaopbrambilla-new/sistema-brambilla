@@ -43,11 +43,15 @@ export default async function ClienteDetailPage({ params }: Props) {
     supabase
       .from('ad_integrations')
       .select('id, platform, account_id, token_expires_at, last_refreshed_at, created_at, updated_at, organization_id, client_id')
-      .eq('client_id', params.id),
+      .eq('client_id', params.id)
+      .is('deleted_at', null),
   ])
 
   if (clientResult.error || !clientResult.data) notFound()
   const client = clientResult.data
+
+  const role = metadata.role ?? null
+  const canManage = role !== null && (['admin_master', 'gestor'] as Array<typeof role>).includes(role)
 
   return (
     <div className="p-6 space-y-6">
@@ -86,6 +90,7 @@ export default async function ClienteDetailPage({ params }: Props) {
       <AdIntegrationsPanel
         clientId={params.id}
         integrations={integrationsResult.data ?? []}
+        canManage={canManage}
       />
     </div>
   )

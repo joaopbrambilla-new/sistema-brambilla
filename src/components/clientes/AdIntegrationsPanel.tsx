@@ -9,9 +9,10 @@ const PLATFORM_LABELS = { google_ads: 'Google Ads', meta: 'Meta Ads' } as const
 interface Props {
   clientId: string
   integrations: AdIntegration[]
+  canManage: boolean
 }
 
-export default function AdIntegrationsPanel({ clientId, integrations }: Props) {
+export default function AdIntegrationsPanel({ clientId, integrations, canManage }: Props) {
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -64,22 +65,28 @@ export default function AdIntegrationsPanel({ clientId, integrations }: Props) {
                   <p className="text-xs text-gray-400">Não conectado</p>
                 )}
               </div>
-              {integration ? (
-                <button
-                  onClick={() => handleDisconnect(integration.id)}
-                  disabled={isPending}
-                  className="text-xs text-red-600 hover:text-red-800 disabled:opacity-50"
-                >
-                  Desconectar
-                </button>
+              {canManage ? (
+                integration ? (
+                  <button
+                    onClick={() => handleDisconnect(integration.id)}
+                    disabled={isPending}
+                    className="text-xs text-red-600 hover:text-red-800 disabled:opacity-50"
+                  >
+                    Desconectar
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleConnect(platform)}
+                    disabled={isPending}
+                    className="text-xs px-3 py-1 bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {isPending ? 'Aguarde…' : 'Conectar'}
+                  </button>
+                )
               ) : (
-                <button
-                  onClick={() => handleConnect(platform)}
-                  disabled={isPending}
-                  className="text-xs px-3 py-1 bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:opacity-50"
-                >
-                  {isPending ? 'Aguarde…' : 'Conectar'}
-                </button>
+                <span className="text-xs text-gray-400">
+                  {integration ? 'Conectado' : 'Não conectado'}
+                </span>
               )}
             </div>
           )
