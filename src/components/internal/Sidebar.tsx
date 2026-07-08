@@ -34,6 +34,14 @@ export function Sidebar({ role }: { role?: UserRole }) {
             Pipelines
           </Link>
         )}
+        {(role === 'admin_master' || role === 'gestor') && (
+          <Link
+            href="/tarefas/templates"
+            className="block px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
+          >
+            Modelos de Tarefas
+          </Link>
+        )}
         {role === 'admin_master' && (
           <Link
             href="/admin"
