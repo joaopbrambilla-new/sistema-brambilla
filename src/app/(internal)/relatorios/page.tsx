@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import type { AppMetadata } from '@/types/database'
@@ -5,7 +6,10 @@ import type { AppMetadata } from '@/types/database'
 export default async function RelatoriosPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const organizationId = (user?.app_metadata as AppMetadata)?.organization_id
+  if (!user) redirect('/login')
+  const metadata = user.app_metadata as AppMetadata
+  if (metadata.user_type !== 'internal') redirect('/login')
+  const organizationId = metadata.organization_id
 
   const { data: integrations } = await supabase
     .from('ad_integrations')
