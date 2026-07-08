@@ -161,6 +161,7 @@ DECLARE
   last_date date;
   do_create boolean;
 BEGIN
+  -- Cross-org by design: SECURITY DEFINER bypasses RLS so all orgs are processed
   FOR tmpl IN
     SELECT * FROM task_templates
     WHERE trigger_type = 'recurring'
