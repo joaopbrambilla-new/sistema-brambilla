@@ -11,6 +11,15 @@ const VALID_STATUSES: CreativeRequestStatus[] = [
 ]
 const VALID_TYPES: CreativeRequestType[] = ['image', 'video', 'site']
 
+const TRANSITIONS: Record<CreativeRequestStatus, CreativeRequestStatus[]> = {
+  draft:       ['requested', 'cancelled'],
+  requested:   ['in_progress', 'cancelled'],
+  in_progress: ['review', 'cancelled'],
+  review:      ['in_progress', 'done', 'cancelled'],
+  done:        [],
+  cancelled:   [],
+}
+
 async function getInternalContext(requireManager = false) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -58,6 +67,7 @@ export async function createCreativeRequest(formData: FormData) {
       .select('id')
       .eq('id', assignedTo)
       .eq('organization_id', organizationId)
+      .eq('user_type', 'internal')
       .single()
     if (!profile) throw new Error('Responsável inválido')
   }
@@ -95,18 +105,23 @@ export async function updateRequestStatus(requestId: string, status: CreativeReq
   if (!VALID_STATUSES.includes(status)) throw new Error('Status inválido')
   const { actorId, organizationId, supabase } = await getInternalContext()
 
-  // Fetch current revision_count to increment if going to 'review'
   const { data: current, error: fetchError } = await supabase
     .from('creative_requests')
-    .select('revision_count')
+    .select('status, revision_count')
     .eq('id', requestId)
     .eq('organization_id', organizationId)
     .is('deleted_at', null)
     .single()
   if (fetchError || !current) throw new Error('Solicitação não encontrada')
 
+  const currentStatus = current.status as CreativeRequestStatus
+  if (!TRANSITIONS[currentStatus].includes(status)) {
+    throw new Error(`Transição de status inválida: ${currentStatus} → ${status}`)
+  }
+
   const updates: Record<string, unknown> = { status }
-  if (status === 'review') {
+  // Increment only when actually entering review (not already in review)
+  if (status === 'review' && currentStatus !== 'review') {
     updates.revision_count = current.revision_count + 1
   }
 
@@ -115,6 +130,7 @@ export async function updateRequestStatus(requestId: string, status: CreativeReq
     .update(updates)
     .eq('id', requestId)
     .eq('organization_id', organizationId)
+    .is('deleted_at', null)
     .select('id')
     .single()
   if (error || !updated) throw new Error('Solicitação não encontrada')
@@ -135,6 +151,18 @@ export async function updateRequestStatus(requestId: string, status: CreativeReq
 export async function assignRequest(requestId: string, assignedTo: string | null) {
   const { actorId, organizationId, supabase } = await getInternalContext(true)
 
+  // Fetch current request to detect actual assignee change
+  const { data: current, error: fetchError } = await supabase
+    .from('creative_requests')
+    .select('assigned_to, title')
+    .eq('id', requestId)
+    .eq('organization_id', organizationId)
+    .is('deleted_at', null)
+    .single()
+  if (fetchError || !current) throw new Error('Solicitação não encontrada')
+
+  const assigneeChanged = current.assigned_to !== assignedTo
+
   let assigneeName: string | null = null
   let assigneePhone: string | null = null
 
@@ -144,6 +172,7 @@ export async function assignRequest(requestId: string, assignedTo: string | null
       .select('id, full_name, phone')
       .eq('id', assignedTo)
       .eq('organization_id', organizationId)
+      .eq('user_type', 'internal')
       .single()
     if (!profile) throw new Error('Responsável inválido')
     assigneeName = profile.full_name
@@ -155,6 +184,7 @@ export async function assignRequest(requestId: string, assignedTo: string | null
     .update({ assigned_to: assignedTo })
     .eq('id', requestId)
     .eq('organization_id', organizationId)
+    .is('deleted_at', null)
     .select('id, title')
     .single()
   if (error || !updated) throw new Error('Solicitação não encontrada')
@@ -168,8 +198,8 @@ export async function assignRequest(requestId: string, assignedTo: string | null
     diff: { assigned_to: assignedTo },
   })
 
-  // WhatsApp notification — fire and forget, never blocks the main action
-  if (assignedTo && assigneePhone) {
+  // WhatsApp notification — fire and forget, only when assignee actually changed
+  if (assignedTo && assigneePhone && assigneeChanged) {
     const uazapiUrl = process.env.UAZAPI_URL
     const uazapiToken = process.env.UAZAPI_TOKEN
     if (uazapiUrl && uazapiToken) {

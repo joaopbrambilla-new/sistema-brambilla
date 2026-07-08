@@ -27,6 +27,8 @@ interface Props {
 
 export default async function CriativosPage({ searchParams }: Props) {
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  const organizationId = (user?.app_metadata as { organization_id?: string })?.organization_id
 
   const VALID_TYPES: CreativeRequestType[] = ['image', 'video', 'site']
   const rawType = searchParams.type
@@ -41,9 +43,8 @@ export default async function CriativosPage({ searchParams }: Props) {
     .in('status', ['requested', 'in_progress', 'review', 'done'])
     .order('created_at', { ascending: false })
 
-  if (typeFilter) {
-    query = query.eq('request_type', typeFilter)
-  }
+  if (organizationId) query = query.eq('organization_id', organizationId)
+  if (typeFilter) query = query.eq('request_type', typeFilter)
 
   const [{ data: requests }, { data: drafts }] = await Promise.all([
     query,
@@ -52,6 +53,7 @@ export default async function CriativosPage({ searchParams }: Props) {
       .select('*, client:clients(id, name), assignee:profiles!assigned_to(id, full_name)')
       .is('deleted_at', null)
       .eq('status', 'draft')
+      .eq('organization_id', organizationId ?? '')
       .order('created_at', { ascending: false }),
   ])
 
