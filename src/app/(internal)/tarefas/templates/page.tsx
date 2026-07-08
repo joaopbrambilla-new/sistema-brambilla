@@ -40,7 +40,7 @@ export default async function TaskTemplatesPage() {
           <p className="text-sm text-gray-500">Nenhum modelo criado.</p>
         ) : (
           (templates ?? []).map(t => (
-            <TaskTemplateRow key={t.id} template={t} />
+            <TaskTemplateRow key={t.id} template={t} clients={clients ?? []} />
           ))
         )}
       </div>

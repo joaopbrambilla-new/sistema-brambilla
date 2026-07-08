@@ -213,6 +213,13 @@ $$;
 -- Requires pg_cron extension to be enabled
 DO $$
 BEGIN
+  -- Unschedule first to make this idempotent on re-apply
+  BEGIN
+    PERFORM cron.unschedule('create-recurring-tasks');
+  EXCEPTION WHEN OTHERS THEN
+    NULL; -- job didn't exist yet, that's fine
+  END;
+
   PERFORM cron.schedule(
     'create-recurring-tasks',
     '0 8 * * *',

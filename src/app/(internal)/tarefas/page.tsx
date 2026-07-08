@@ -66,7 +66,13 @@ export default async function TarefasPage({ searchParams }: Props) {
           return (
             <a
               key={value}
-              href={value === 'all' ? '/tarefas' : `/tarefas?status=${value}`}
+              href={(() => {
+                const params = new URLSearchParams()
+                if (value !== 'all') params.set('status', value)
+                if (clientFilter) params.set('client', clientFilter)
+                const qs = params.toString()
+                return qs ? `/tarefas?${qs}` : '/tarefas'
+              })()}
               className={`px-3 py-2 text-sm rounded-t-md ${
                 active
                   ? 'bg-white border border-b-white -mb-px text-indigo-600 font-medium'

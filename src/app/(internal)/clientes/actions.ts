@@ -83,7 +83,7 @@ export async function createClient(formData: FormData) {
   // Onboarding: create tasks from all client_created templates for this org
   const { data: onboardingTemplates } = await supabase
     .from('task_templates')
-    .select('id, title, description, assigned_role, due_offset_days')
+    .select('id, title, description, due_offset_days')
     .eq('organization_id', organizationId)
     .eq('trigger_type', 'client_created')
     .order('position', { ascending: true })

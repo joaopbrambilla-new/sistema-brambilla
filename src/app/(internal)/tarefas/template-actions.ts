@@ -41,6 +41,7 @@ export async function createTemplate(formData: FormData) {
   const clientId = (formData.get('client_id') as string) || null
   const assignedRole = (formData.get('assigned_role') as UserRole) || null
   const dueOffsetDays = parseInt((formData.get('due_offset_days') as string) || '0', 10)
+  if (isNaN(dueOffsetDays) || dueOffsetDays < 0) throw new Error('Prazo em dias inválido')
   const description = (formData.get('description') as string) || null
 
   const { data, error } = await supabase
@@ -90,6 +91,7 @@ export async function updateTemplate(templateId: string, formData: FormData) {
   const clientId = (formData.get('client_id') as string) || null
   const assignedRole = (formData.get('assigned_role') as UserRole) || null
   const dueOffsetDays = parseInt((formData.get('due_offset_days') as string) || '0', 10)
+  if (isNaN(dueOffsetDays) || dueOffsetDays < 0) throw new Error('Prazo em dias inválido')
   const description = (formData.get('description') as string) || null
 
   const { data: updated, error } = await supabase
