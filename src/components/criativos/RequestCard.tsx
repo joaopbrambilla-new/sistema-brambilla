@@ -43,7 +43,7 @@ export function RequestCard({ request }: Props) {
         )}
         {request.revision_count > 0 && (
           <p className="text-xs text-amber-600 font-medium">
-            {request.revision_count} revisão{request.revision_count > 1 ? 'ões' : ''}
+            {request.revision_count} revis{request.revision_count > 1 ? 'ões' : 'ão'}
           </p>
         )}
       </div>
