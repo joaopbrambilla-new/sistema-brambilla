@@ -80,7 +80,39 @@ export async function createClient(formData: FormData) {
     diff: { name },
   })
 
+  // Onboarding: create tasks from all client_created templates for this org
+  const { data: onboardingTemplates } = await supabase
+    .from('task_templates')
+    .select('id, title, description, assigned_role, due_offset_days')
+    .eq('organization_id', organizationId)
+    .eq('trigger_type', 'client_created')
+    .order('position', { ascending: true })
+
+  if (onboardingTemplates && onboardingTemplates.length > 0) {
+    const today = new Date()
+    const tasksToInsert = onboardingTemplates.map(tmpl => ({
+      organization_id: organizationId,
+      client_id: client.id,
+      template_id: tmpl.id,
+      title: tmpl.title,
+      description: tmpl.description,
+      status: 'pending' as const,
+      due_date: tmpl.due_offset_days > 0
+        ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + tmpl.due_offset_days)
+            .toISOString()
+            .split('T')[0]
+        : null,
+      created_by: actorId,
+    }))
+    const { error: tasksError } = await supabase.from('tasks').insert(tasksToInsert)
+    if (tasksError) {
+      // Onboarding task creation failure must not block client creation
+      console.error('[onboarding] failed to create tasks:', tasksError.message)
+    }
+  }
+
   revalidatePath('/clientes')
+  revalidatePath('/tarefas')
   return { id: client.id }
 }
 
