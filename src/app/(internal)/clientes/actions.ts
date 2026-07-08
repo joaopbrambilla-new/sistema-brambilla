@@ -89,7 +89,11 @@ export async function createClient(formData: FormData) {
     .order('position', { ascending: true })
 
   if (onboardingTemplates && onboardingTemplates.length > 0) {
-    const today = new Date()
+    const todayUtc = new Date().toISOString().split('T')[0]
+    const addDays = (dateStr: string, days: number) => {
+      const [y, m, d] = dateStr.split('-').map(Number)
+      return new Date(Date.UTC(y, m - 1, d + days)).toISOString().split('T')[0]
+    }
     const tasksToInsert = onboardingTemplates.map(tmpl => ({
       organization_id: organizationId,
       client_id: client.id,
@@ -97,11 +101,7 @@ export async function createClient(formData: FormData) {
       title: tmpl.title,
       description: tmpl.description,
       status: 'pending' as const,
-      due_date: tmpl.due_offset_days > 0
-        ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + tmpl.due_offset_days)
-            .toISOString()
-            .split('T')[0]
-        : null,
+      due_date: tmpl.due_offset_days > 0 ? addDays(todayUtc, tmpl.due_offset_days) : null,
       created_by: actorId,
     }))
     const { error: tasksError } = await supabase.from('tasks').insert(tasksToInsert)

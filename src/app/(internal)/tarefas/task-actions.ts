@@ -111,6 +111,7 @@ export async function updateTaskStatus(taskId: string, status: TaskStatus) {
   revalidatePath('/tarefas')
 }
 
+// TODO: expose in UI (e.g., inline assignee selector in TaskRow)
 export async function assignTask(taskId: string, assignedTo: string | null) {
   const { actorId, organizationId, supabase } = await getInternalContext()
 

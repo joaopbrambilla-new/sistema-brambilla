@@ -23,7 +23,11 @@ export default async function TarefasPage({ searchParams }: Props) {
   const role = (user?.app_metadata as AppMetadata)?.role as UserRole
   const canDelete = MANAGER_ROLES.includes(role)
 
-  const statusFilter = searchParams.status as TaskStatus | 'all' | undefined
+  const VALID_FILTER_STATUSES = ['pending', 'in_progress', 'done', 'cancelled', 'all'] as const
+  const rawStatus = searchParams.status
+  const statusFilter = rawStatus && (VALID_FILTER_STATUSES as readonly string[]).includes(rawStatus)
+    ? rawStatus as TaskStatus | 'all'
+    : undefined
   const clientFilter = searchParams.client
 
   let query = supabase
