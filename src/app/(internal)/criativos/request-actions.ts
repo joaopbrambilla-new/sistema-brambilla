@@ -59,6 +59,7 @@ export async function createCreativeRequest(formData: FormData) {
   if (!client) throw new Error('Cliente inválido')
 
   const brief = (formData.get('brief') as string) || null
+  const aiGenerated = formData.get('ai_generated') === 'true'
   const assignedTo = (formData.get('assigned_to') as string) || null
 
   if (assignedTo) {
@@ -83,6 +84,7 @@ export async function createCreativeRequest(formData: FormData) {
       title,
       brief,
       status: 'draft',
+      ai_generated: aiGenerated,
     })
     .select('id')
     .single()
