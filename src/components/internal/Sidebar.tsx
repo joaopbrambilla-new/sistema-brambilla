@@ -44,10 +44,10 @@ export function Sidebar({ role }: { role?: UserRole }) {
         )}
         {role === 'admin_master' && (
           <Link
-            href="/admin"
+            href="/configuracoes"
             className="block px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
           >
-            Admin
+            Configurações
           </Link>
         )}
       </nav>
