@@ -4,15 +4,17 @@ import type { AdIntegrationWithTokens } from '@/types/database'
 import type { AdsReport } from './google'
 
 async function refreshMetaTokenIfNeeded(integration: AdIntegrationWithTokens): Promise<string> {
+  const currentToken = decrypt(integration.access_token_encrypted)
+
   const expiresAt = integration.token_expires_at
     ? new Date(integration.token_expires_at).getTime()
     : 0
   const needsRefresh = Date.now() >= expiresAt - 5 * 60 * 1000
 
-  const currentToken = decrypt(integration.refresh_token_encrypted)
-
   if (!needsRefresh) return currentToken
 
+  // Meta issues long-lived tokens (60 days) that can be exchanged for a new one.
+  // refresh_token_encrypted is null for Meta — refresh uses the access token itself.
   const metaAppId = process.env.META_APP_ID
   const metaAppSecret = process.env.META_APP_SECRET
   if (!metaAppId || !metaAppSecret) throw new Error('Meta Ads OAuth credentials not configured')
@@ -30,19 +32,17 @@ async function refreshMetaTokenIfNeeded(integration: AdIntegrationWithTokens): P
   ).toISOString()
   const encryptedToken = encrypt(data.access_token)
   const supabase = await createClient()
-  // Meta long-lived tokens are their own "refresh token" — store in both fields
   const { error: updateError } = await supabase
     .from('ad_integrations')
     .update({
       access_token_encrypted: encryptedToken,
-      refresh_token_encrypted: encryptedToken,
       token_expires_at: newExpiresAt,
       last_refreshed_at: new Date().toISOString(),
     })
     .eq('id', integration.id)
   if (updateError) {
-    console.error('[ads] token refresh DB update failed:', updateError.message)
-    // don't throw — proceed with the in-memory token even if DB write failed
+    console.error('[ads] Meta token refresh DB update failed:', updateError.message)
+    // don't throw — proceed with in-memory token even if DB write failed
   }
 
   return data.access_token as string

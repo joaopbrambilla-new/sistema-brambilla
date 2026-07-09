@@ -98,7 +98,7 @@ export async function GET(request: NextRequest) {
       .update({
         account_id: accountId,
         access_token_encrypted: encryptedToken,
-        refresh_token_encrypted: encryptedToken,
+        refresh_token_encrypted: null,
         token_expires_at: expiresAt,
         last_refreshed_at: new Date().toISOString(),
       })
@@ -124,7 +124,7 @@ export async function GET(request: NextRequest) {
         platform: 'meta',
         account_id: accountId,
         access_token_encrypted: encryptedToken,
-        refresh_token_encrypted: encryptedToken,
+        refresh_token_encrypted: null,
         token_expires_at: expiresAt,
         last_refreshed_at: new Date().toISOString(),
       })

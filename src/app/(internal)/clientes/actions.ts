@@ -2,8 +2,9 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient as createSupabaseClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit'
-import type { AppMetadata, UserRole } from '@/types/database'
+import type { AppMetadata, UserRole, ClientSituacaoOperacional, ClientRiscoNivel, ClientFormaPagamento } from '@/types/database'
 
 const ROLE_CAN_SOFT_DELETE: UserRole[] = ['admin_master', 'gestor']
 
@@ -54,6 +55,11 @@ export async function createClient(formData: FormData) {
   const supervisorId = (formData.get('supervisor_id') as string) || null
   await validateAssigneeIds(supabase, [gestorId, socialMediaId, supervisorId])
 
+  const rawVerbaGoogle = formData.get('verba_google') as string
+  const rawVerbaMeta = formData.get('verba_meta') as string
+  const rawRiscoNivel = (formData.get('risco_nivel') as string) || null
+  const rawFormaPagamento = (formData.get('forma_pagamento') as string) || null
+
   const { data: client, error } = await supabase
     .from('clients')
     .insert({
@@ -66,6 +72,16 @@ export async function createClient(formData: FormData) {
       gestor_id: gestorId,
       social_media_id: socialMediaId,
       supervisor_id: supervisorId,
+      situacao_operacional: ((formData.get('situacao_operacional') as string) || 'rodando') as ClientSituacaoOperacional,
+      risco_nivel: rawRiscoNivel as ClientRiscoNivel | null,
+      risco_motivo: (formData.get('risco_motivo') as string) || null,
+      forma_pagamento: rawFormaPagamento as ClientFormaPagamento | null,
+      whatsapp_leads: (formData.get('whatsapp_leads') as string) || null,
+      link_site: (formData.get('link_site') as string) || null,
+      verba_google: rawVerbaGoogle ? Number(rawVerbaGoogle) : null,
+      verba_meta: rawVerbaMeta ? Number(rawVerbaMeta) : null,
+      link_conta_google: (formData.get('link_conta_google') as string) || null,
+      link_conta_meta: (formData.get('link_conta_meta') as string) || null,
     })
     .select('id')
     .single()
@@ -130,6 +146,11 @@ export async function updateClient(clientId: string, formData: FormData) {
   const supervisorId = (formData.get('supervisor_id') as string) || null
   await validateAssigneeIds(supabase, [gestorId, socialMediaId, supervisorId])
 
+  const rawVerbaGoogle = formData.get('verba_google') as string
+  const rawVerbaMeta = formData.get('verba_meta') as string
+  const rawRiscoNivel = (formData.get('risco_nivel') as string) || null
+  const rawFormaPagamento = (formData.get('forma_pagamento') as string) || null
+
   const { data: updated, error } = await supabase
     .from('clients')
     .update({
@@ -141,6 +162,16 @@ export async function updateClient(clientId: string, formData: FormData) {
       gestor_id: gestorId,
       social_media_id: socialMediaId,
       supervisor_id: supervisorId,
+      situacao_operacional: ((formData.get('situacao_operacional') as string) || 'rodando') as ClientSituacaoOperacional,
+      risco_nivel: rawRiscoNivel as ClientRiscoNivel | null,
+      risco_motivo: (formData.get('risco_motivo') as string) || null,
+      forma_pagamento: rawFormaPagamento as ClientFormaPagamento | null,
+      whatsapp_leads: (formData.get('whatsapp_leads') as string) || null,
+      link_site: (formData.get('link_site') as string) || null,
+      verba_google: rawVerbaGoogle ? Number(rawVerbaGoogle) : null,
+      verba_meta: rawVerbaMeta ? Number(rawVerbaMeta) : null,
+      link_conta_google: (formData.get('link_conta_google') as string) || null,
+      link_conta_meta: (formData.get('link_conta_meta') as string) || null,
     })
     .eq('id', clientId)
     .eq('organization_id', organizationId)
@@ -165,7 +196,7 @@ export async function softDeleteClient(clientId: string) {
   const { supabase, actorId, organizationId, role } = await getActorContext()
 
   if (!ROLE_CAN_SOFT_DELETE.includes(role)) {
-    throw new Error('Acesso negado: apenas admin_master e gestor podem excluir clientes')
+    throw new Error('Acesso negado: apenas admin_master e gestor podem arquivar clientes')
   }
 
   const { data: updated, error } = await supabase
@@ -175,7 +206,73 @@ export async function softDeleteClient(clientId: string) {
     .eq('organization_id', organizationId)
     .select('id')
     .single()
-  if (error || !updated) throw new Error('Cliente não encontrado ou sem permissão para excluir')
+  if (error || !updated) throw new Error('Cliente não encontrado ou sem permissão para arquivar')
+
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: actorId,
+    action: 'update',
+    table_name: 'clients',
+    record_id: clientId,
+    diff: { archived: true },
+  })
+
+  revalidatePath('/clientes')
+  revalidatePath(`/clientes/${clientId}`)
+}
+
+export async function restoreClient(clientId: string) {
+  const { supabase, actorId, organizationId, role } = await getActorContext()
+
+  if (!ROLE_CAN_SOFT_DELETE.includes(role)) {
+    throw new Error('Acesso negado: apenas admin_master e gestor podem restaurar clientes')
+  }
+
+  // Use admin client to bypass RLS (archived clients have deleted_at IS NOT NULL, blocked by SELECT policy)
+  const admin = createAdminClient()
+  const { data: updated, error } = await admin
+    .from('clients')
+    .update({ deleted_at: null })
+    .eq('id', clientId)
+    .eq('organization_id', organizationId)
+    .select('id')
+    .single()
+  if (error || !updated) throw new Error('Cliente arquivado não encontrado')
+
+  await writeAuditLog({
+    organization_id: organizationId,
+    actor_id: actorId,
+    action: 'update',
+    table_name: 'clients',
+    record_id: clientId,
+    diff: { archived: false, restored: true },
+  })
+
+  revalidatePath('/clientes')
+}
+
+export async function hardDeleteClient(clientId: string) {
+  const { actorId, organizationId, role } = await getActorContext()
+
+  if (role !== 'admin_master') {
+    throw new Error('Acesso negado: apenas admin_master pode excluir clientes definitivamente')
+  }
+
+  const admin = createAdminClient()
+
+  // Confirm client is archived and belongs to org before hard delete
+  const { data: client, error: findError } = await admin
+    .from('clients')
+    .select('id, name, deleted_at')
+    .eq('id', clientId)
+    .eq('organization_id', organizationId)
+    .single()
+  if (findError || !client) throw new Error('Cliente não encontrado')
+  if (!client.deleted_at) throw new Error('Só é possível excluir definitivamente clientes já arquivados')
+
+  // CASCADE FKs handle all dependent records automatically
+  const { error } = await admin.from('clients').delete().eq('id', clientId)
+  if (error) throw new Error(`Erro ao excluir: ${error.message}`)
 
   await writeAuditLog({
     organization_id: organizationId,
@@ -183,9 +280,8 @@ export async function softDeleteClient(clientId: string) {
     action: 'delete',
     table_name: 'clients',
     record_id: clientId,
-    diff: { soft_deleted: true },
+    diff: { hard_deleted: true, name: client.name },
   })
 
   revalidatePath('/clientes')
-  revalidatePath(`/clientes/${clientId}`)
 }

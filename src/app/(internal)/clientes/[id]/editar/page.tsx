@@ -22,7 +22,7 @@ export default async function EditarClientePage({ params }: Props) {
     supabase
       .from('clients')
       .select(
-        'id, name, status, media_budget, platforms, has_external_crm, gestor_id, social_media_id, supervisor_id',
+        'id, name, status, media_budget, platforms, has_external_crm, gestor_id, social_media_id, supervisor_id, situacao_operacional, risco_nivel, risco_motivo, forma_pagamento, whatsapp_leads, link_site, verba_google, verba_meta, link_conta_google, link_conta_meta',
       )
       .eq('id', params.id)
       .single(),
@@ -55,6 +55,16 @@ export default async function EditarClientePage({ params }: Props) {
           gestor_id: client.gestor_id,
           social_media_id: client.social_media_id,
           supervisor_id: client.supervisor_id,
+          situacao_operacional: client.situacao_operacional,
+          risco_nivel: client.risco_nivel,
+          risco_motivo: client.risco_motivo,
+          forma_pagamento: client.forma_pagamento,
+          whatsapp_leads: client.whatsapp_leads,
+          link_site: client.link_site,
+          verba_google: client.verba_google,
+          verba_meta: client.verba_meta,
+          link_conta_google: client.link_conta_google,
+          link_conta_meta: client.link_conta_meta,
         }}
         action={handleUpdate}
         submitLabel="Salvar Alterações"

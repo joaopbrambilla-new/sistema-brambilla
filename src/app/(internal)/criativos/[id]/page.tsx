@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { RequestStatusControl } from '@/components/criativos/RequestStatusControl'
 import { RequestAssignControl } from '@/components/criativos/RequestAssignControl'
@@ -45,8 +45,11 @@ interface Props {
 export default async function CriativoDetailPage({ params }: Props) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const role = (user?.app_metadata as AppMetadata)?.role as UserRole
-  const organizationId = (user?.app_metadata as AppMetadata)?.organization_id
+  if (!user) redirect('/login')
+  const metadata = user.app_metadata as AppMetadata
+  if (metadata.user_type !== 'internal') redirect('/pipeline')
+  const role = metadata.role as UserRole
+  const organizationId = metadata.organization_id
   const canManage = MANAGER_ROLES.includes(role)
 
   const [{ data: request }, { data: comments }, { data: members }] = await Promise.all([
@@ -54,6 +57,7 @@ export default async function CriativoDetailPage({ params }: Props) {
       .from('creative_requests')
       .select('*, client:clients(id, name), requester:profiles!requested_by(id, full_name), assignee:profiles!assigned_to(id, full_name)')
       .eq('id', params.id)
+      .eq('organization_id', organizationId)
       .is('deleted_at', null)
       .single(),
     supabase

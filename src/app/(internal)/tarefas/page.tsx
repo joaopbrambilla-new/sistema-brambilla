@@ -99,6 +99,7 @@ export default async function TarefasPage({ searchParams }: Props) {
               key={task.id}
               task={task}
               canDelete={canDelete}
+              members={members ?? []}
             />
           ))
         )}

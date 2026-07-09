@@ -43,6 +43,10 @@ export interface AppMetadata {
   client_id?: string
 }
 
+export type ClientSituacaoOperacional = 'rodando' | 'pausado'
+export type ClientRiscoNivel = 'baixo' | 'atencao' | 'problema' | 'sem_vendas'
+export type ClientFormaPagamento = 'cartao_credito' | 'boleto_pix'
+
 export interface Client {
   id: string
   organization_id: string
@@ -56,6 +60,16 @@ export interface Client {
   social_media_id: string | null
   supervisor_id: string | null
   converted_from_lead_id: string | null
+  situacao_operacional: ClientSituacaoOperacional
+  risco_nivel: ClientRiscoNivel | null
+  risco_motivo: string | null
+  forma_pagamento: ClientFormaPagamento | null
+  whatsapp_leads: string | null
+  link_site: string | null
+  verba_google: number | null
+  verba_meta: number | null
+  link_conta_google: string | null
+  link_conta_meta: string | null
   deleted_at: string | null
   created_at: string
   updated_at: string
@@ -267,4 +281,14 @@ export interface CreativeRequestComment {
   author_id: string | null
   body: string
   created_at: string
+}
+
+export interface ClienteAnotacao {
+  id: string
+  organization_id: string
+  client_id: string
+  autor_id: string
+  texto: string
+  created_at: string
+  autor?: { full_name: string | null } | null
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { updateTaskStatus, softDeleteTask } from '@/app/(internal)/tarefas/task-actions'
+import { updateTaskStatus, softDeleteTask, assignTask } from '@/app/(internal)/tarefas/task-actions'
 import type { Task, TaskStatus } from '@/types/database'
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
     assignee?: { id: string; full_name: string | null } | null
   }
   canDelete: boolean
+  members: { id: string; full_name: string | null }[]
 }
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
@@ -33,7 +34,7 @@ const NEXT_STATUS: Record<TaskStatus, TaskStatus> = {
   cancelled: 'pending',
 }
 
-export function TaskRow({ task, canDelete }: Props) {
+export function TaskRow({ task, canDelete, members }: Props) {
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -59,6 +60,18 @@ export function TaskRow({ task, canDelete }: Props) {
     })
   }
 
+  function handleAssign(e: React.ChangeEvent<HTMLSelectElement>) {
+    const value = e.target.value || null
+    setError(null)
+    startTransition(async () => {
+      try {
+        await assignTask(task.id, value)
+      } catch (err) {
+        setError((err as Error).message)
+      }
+    })
+  }
+
   const todayStr = new Date().toLocaleDateString('sv') // 'sv' locale → 'YYYY-MM-DD'
   const isOverdue =
     task.due_date &&
@@ -74,9 +87,17 @@ export function TaskRow({ task, canDelete }: Props) {
           {task.client && (
             <span className="text-xs text-gray-500">{task.client.name}</span>
           )}
-          {task.assignee?.full_name && (
-            <span className="text-xs text-gray-400">· {task.assignee.full_name}</span>
-          )}
+          <select
+            value={task.assigned_to ?? ''}
+            onChange={handleAssign}
+            disabled={isPending}
+            className="text-xs text-gray-400 bg-transparent border-none cursor-pointer hover:text-gray-600 focus:outline-none focus:text-gray-800 disabled:opacity-50 max-w-[140px] truncate"
+          >
+            <option value="">· Sem responsável</option>
+            {members.map(m => (
+              <option key={m.id} value={m.id}>· {m.full_name ?? 'Usuário'}</option>
+            ))}
+          </select>
           {task.due_date && (
             <span className={`text-xs ${isOverdue ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
               · {isOverdue ? 'Atrasada: ' : ''}{task.due_date}

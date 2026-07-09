@@ -8,8 +8,11 @@ const MANAGER_ROLES: UserRole[] = ['admin_master', 'gestor']
 export default async function NovoCriativoPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const role = (user?.app_metadata as AppMetadata)?.role as UserRole
-  const organizationId = (user?.app_metadata as AppMetadata)?.organization_id
+  if (!user) redirect('/login')
+  const metadata = user.app_metadata as AppMetadata
+  if (metadata.user_type !== 'internal') redirect('/pipeline')
+  const role = metadata.role as UserRole
+  const organizationId = metadata.organization_id
 
   if (!MANAGER_ROLES.includes(role)) redirect('/criativos')
 

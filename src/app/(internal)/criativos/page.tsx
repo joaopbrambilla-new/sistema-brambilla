@@ -1,7 +1,8 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { RequestCard } from '@/components/criativos/RequestCard'
-import type { CreativeRequest, CreativeRequestStatus, CreativeRequestType } from '@/types/database'
+import type { AppMetadata, CreativeRequest, CreativeRequestStatus, CreativeRequestType } from '@/types/database'
 
 type RequestWithJoins = CreativeRequest & {
   client: { id: string; name: string } | null
@@ -28,7 +29,10 @@ interface Props {
 export default async function CriativosPage({ searchParams }: Props) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const organizationId = (user?.app_metadata as { organization_id?: string })?.organization_id
+  if (!user) redirect('/login')
+  const metadata = user.app_metadata as AppMetadata
+  if (metadata.user_type !== 'internal') redirect('/pipeline')
+  const organizationId = metadata.organization_id
 
   const VALID_TYPES: CreativeRequestType[] = ['image', 'video', 'site']
   const rawType = searchParams.type
