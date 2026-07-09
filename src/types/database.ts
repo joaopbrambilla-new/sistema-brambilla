@@ -292,3 +292,45 @@ export interface ClienteAnotacao {
   created_at: string
   autor?: { full_name: string | null } | null
 }
+
+// ---- Module 9: Configurações ----
+
+export interface UazapiInstance {
+  id: string
+  organization_id: string
+  label: string
+  number: string
+  base_url: string
+  // token_encrypted omitido — nunca serializar para o cliente
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface OrgSecret {
+  id: string
+  organization_id: string
+  key: string
+  // value_encrypted omitido — revelar via Server Action apenas
+  updated_at: string
+}
+
+export interface WebhookRoute {
+  id: string
+  organization_id: string
+  source: 'meta' | 'google' | 'make' | 'manual'
+  pipeline_id: string
+  is_active: boolean
+  created_at: string
+}
+
+export interface RawLead {
+  id: string
+  organization_id: string
+  source: 'meta' | 'google' | 'make' | null
+  external_id: string | null
+  payload: Record<string, unknown> | null
+  status: 'pending' | 'processed' | 'error'
+  error_message: string | null
+  created_at: string
+}
