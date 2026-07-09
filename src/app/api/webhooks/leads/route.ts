@@ -41,6 +41,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'organization_id required' }, { status: 400 })
   }
 
+  const admin = createAdminClient()
+
+  // Validar que a organização existe antes de qualquer insert
+  const { data: org } = await admin
+    .from('organizations')
+    .select('id')
+    .eq('id', organizationId)
+    .maybeSingle()
+
+  if (!org) {
+    return NextResponse.json({ error: 'Organization not found' }, { status: 404 })
+  }
+
   const {
     source,
     external_id,
@@ -64,8 +77,6 @@ export async function POST(request: NextRequest) {
   if (!name && !phone) {
     return NextResponse.json({ error: 'name or phone required' }, { status: 400 })
   }
-
-  const admin = createAdminClient()
 
   // Gravar raw_lead imediatamente com status=pending
   // raw_leads.source e external_id são NOT NULL — usar fallback quando ausentes
