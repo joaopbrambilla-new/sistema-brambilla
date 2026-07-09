@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { encrypt } from '@/lib/crypto'
 import { verifyOAuthState } from '@/lib/ads/oauth'
 import { writeAuditLog } from '@/lib/audit'
+import { getOrgSecret } from '@/lib/org-secrets'
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
@@ -28,8 +29,10 @@ export async function GET(request: NextRequest) {
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL
-  const metaAppId = process.env.META_APP_ID
-  const metaAppSecret = process.env.META_APP_SECRET
+  const [metaAppId, metaAppSecret] = await Promise.all([
+    getOrgSecret(organizationId, 'meta_app_id', process.env.META_APP_ID),
+    getOrgSecret(organizationId, 'meta_app_secret', process.env.META_APP_SECRET),
+  ])
   if (!appUrl || !metaAppId || !metaAppSecret) {
     return NextResponse.redirect(new URL('/clientes?error=config', request.url))
   }

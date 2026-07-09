@@ -1,5 +1,6 @@
 import { encrypt, decrypt } from '@/lib/crypto'
 import { createClient } from '@/lib/supabase/server'
+import { getOrgSecret } from '@/lib/org-secrets'
 import type { AdIntegrationWithTokens } from '@/types/database'
 
 interface AdsMetricRow {
@@ -32,8 +33,10 @@ async function refreshGoogleTokenIfNeeded(integration: AdIntegrationWithTokens):
     return decrypt(integration.access_token_encrypted)
   }
 
-  const googleClientId = process.env.GOOGLE_ADS_CLIENT_ID
-  const googleClientSecret = process.env.GOOGLE_ADS_CLIENT_SECRET
+  const [googleClientId, googleClientSecret] = await Promise.all([
+    getOrgSecret(integration.organization_id, 'google_ads_client_id', process.env.GOOGLE_ADS_CLIENT_ID),
+    getOrgSecret(integration.organization_id, 'google_ads_client_secret', process.env.GOOGLE_ADS_CLIENT_SECRET),
+  ])
   if (!googleClientId || !googleClientSecret) throw new Error('Google Ads OAuth credentials not configured')
 
   const refreshToken = decrypt(integration.refresh_token_encrypted)

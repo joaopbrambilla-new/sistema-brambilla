@@ -327,8 +327,8 @@ export interface WebhookRoute {
 export interface RawLead {
   id: string
   organization_id: string
-  source: 'meta' | 'google' | 'make' | null
-  external_id: string | null
+  source: 'meta' | 'google' | 'make' | 'manual'
+  external_id: string
   payload: Record<string, unknown> | null
   status: 'pending' | 'processed' | 'error'
   error_message: string | null

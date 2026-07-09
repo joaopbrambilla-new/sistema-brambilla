@@ -1,5 +1,6 @@
 import { encrypt, decrypt } from '@/lib/crypto'
 import { createClient } from '@/lib/supabase/server'
+import { getOrgSecret } from '@/lib/org-secrets'
 import type { AdIntegrationWithTokens } from '@/types/database'
 import type { AdsReport } from './google'
 
@@ -15,8 +16,10 @@ async function refreshMetaTokenIfNeeded(integration: AdIntegrationWithTokens): P
 
   // Meta issues long-lived tokens (60 days) that can be exchanged for a new one.
   // refresh_token_encrypted is null for Meta — refresh uses the access token itself.
-  const metaAppId = process.env.META_APP_ID
-  const metaAppSecret = process.env.META_APP_SECRET
+  const [metaAppId, metaAppSecret] = await Promise.all([
+    getOrgSecret(integration.organization_id, 'meta_app_id', process.env.META_APP_ID),
+    getOrgSecret(integration.organization_id, 'meta_app_secret', process.env.META_APP_SECRET),
+  ])
   if (!metaAppId || !metaAppSecret) throw new Error('Meta Ads OAuth credentials not configured')
 
   const res = await fetch(

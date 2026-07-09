@@ -78,9 +78,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'name or phone required' }, { status: 400 })
   }
 
+  const ALLOWED_SOURCES: WebhookSource[] = ['meta', 'google', 'make', 'manual']
+  if (source !== undefined && !ALLOWED_SOURCES.includes(source)) {
+    return NextResponse.json(
+      { error: `Invalid source. Allowed: ${ALLOWED_SOURCES.join(', ')}` },
+      { status: 400 },
+    )
+  }
+
   // Gravar raw_lead imediatamente com status=pending
   // raw_leads.source e external_id são NOT NULL — usar fallback quando ausentes
-  const rawSource = source ?? 'manual'
+  const rawSource: WebhookSource = source ?? 'manual'
   const rawExternalId = external_id ?? `local_${crypto.randomUUID()}`
 
   const { data: rawLead, error: rawError } = await admin

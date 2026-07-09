@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { encrypt } from '@/lib/crypto'
 import { verifyOAuthState } from '@/lib/ads/oauth'
 import { writeAuditLog } from '@/lib/audit'
+import { getOrgSecret } from '@/lib/org-secrets'
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
@@ -26,8 +27,10 @@ export async function GET(request: NextRequest) {
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL
-  const googleClientId = process.env.GOOGLE_ADS_CLIENT_ID
-  const googleClientSecret = process.env.GOOGLE_ADS_CLIENT_SECRET
+  const [googleClientId, googleClientSecret] = await Promise.all([
+    getOrgSecret(organizationId, 'google_ads_client_id', process.env.GOOGLE_ADS_CLIENT_ID),
+    getOrgSecret(organizationId, 'google_ads_client_secret', process.env.GOOGLE_ADS_CLIENT_SECRET),
+  ])
   if (!appUrl || !googleClientId || !googleClientSecret) {
     return NextResponse.redirect(new URL('/clientes?error=config', request.url))
   }

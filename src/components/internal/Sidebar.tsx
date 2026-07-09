@@ -50,6 +50,14 @@ export function Sidebar({ role }: { role?: UserRole }) {
             Configurações
           </Link>
         )}
+        {role === 'gestor' && (
+          <Link
+            href="/configuracoes/relatorios"
+            className="block px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
+          >
+            Config. Relatórios
+          </Link>
+        )}
       </nav>
     </aside>
   )

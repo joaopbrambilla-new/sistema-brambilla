@@ -36,7 +36,7 @@ export async function upsertSecret(key: string, value: string) {
     actor_id: user.id,
     action: 'update',
     table_name: 'org_secrets',
-    record_id: key,
+    record_id: organizationId,
     diff: { key },
   })
 

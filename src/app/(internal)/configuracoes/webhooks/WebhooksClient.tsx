@@ -209,6 +209,7 @@ export default function WebhooksClient({ routes, pipelines, rawLeads }: Props) {
             <option value="meta">Meta</option>
             <option value="google">Google</option>
             <option value="make">Make</option>
+            <option value="manual">Manual</option>
           </select>
         </div>
         <div className="overflow-x-auto">
@@ -230,7 +231,7 @@ export default function WebhooksClient({ routes, pipelines, rawLeads }: Props) {
                 return (
                   <tr key={lead.id} className="text-xs">
                     <td className="py-2 pr-4 text-gray-500 whitespace-nowrap">{formatDate(lead.created_at)}</td>
-                    <td className="py-2 pr-4 text-gray-700">{lead.source ? (SOURCE_LABELS[lead.source] ?? lead.source) : '—'}</td>
+                    <td className="py-2 pr-4 text-gray-700">{SOURCE_LABELS[lead.source] ?? lead.source}</td>
                     <td className="py-2 pr-4">
                       <span className={`px-1.5 py-0.5 rounded-full font-medium ${STATUS_COLORS[lead.status] ?? 'bg-gray-100 text-gray-600'}`}>
                         {lead.status}
