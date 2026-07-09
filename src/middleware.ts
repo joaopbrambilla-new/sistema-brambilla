@@ -8,8 +8,11 @@ const PUBLIC_PREFIXES = ['/login', '/invite', '/auth/callback', '/api/webhooks']
 // Routes that require user_type = 'internal'
 const INTERNAL_PREFIXES = [
   '/dashboard', '/clientes', '/crm', '/tarefas',
-  '/criativos', '/relatorios', '/admin',
+  '/criativos', '/relatorios', '/admin', '/configuracoes',
 ]
+
+// Sub-rota de /configuracoes acessível também a gestor (todas as outras: admin_master apenas).
+const CONFIGURACOES_GESTOR_ALLOWED = '/configuracoes/relatorios'
 
 // Routes that require user_type = 'external'
 const EXTERNAL_PREFIXES = ['/pipeline', '/leads']
@@ -57,6 +60,27 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
     return NextResponse.redirect(url)
+  }
+
+  // 5. /configuracoes — restrito por role. Gestor só acessa /configuracoes/relatorios;
+  //    demais roles internas (social_media, sdr, designer, editor, colaborador) → /dashboard.
+  if (pathname === '/configuracoes' || pathname.startsWith('/configuracoes/')) {
+    const role = metadata.role
+    if (role === 'admin_master') {
+      // acesso total
+    } else if (role === 'gestor') {
+      const allowed = pathname === CONFIGURACOES_GESTOR_ALLOWED
+        || pathname.startsWith(CONFIGURACOES_GESTOR_ALLOWED + '/')
+      if (!allowed) {
+        const url = request.nextUrl.clone()
+        url.pathname = CONFIGURACOES_GESTOR_ALLOWED
+        return NextResponse.redirect(url)
+      }
+    } else {
+      const url = request.nextUrl.clone()
+      url.pathname = '/dashboard'
+      return NextResponse.redirect(url)
+    }
   }
 
   return supabaseResponse
